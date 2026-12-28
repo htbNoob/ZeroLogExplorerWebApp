@@ -270,3 +270,9 @@ body.drag::after{content:"Drop CSV exports or tracks to open them";position:fixe
 #lvHelp{margin-top:8px;max-width:88ch}#lvHelp li{margin:5px 0}#lvHelp code{overflow-wrap:anywhere}#lvHint button{margin-left:6px}
 input.num{width:62px}
 @media(pointer:coarse){input.num{width:74px}}
+.mxgrid{display:grid;grid-template-columns:minmax(230px,290px) minmax(0,1fr);gap:22px;align-items:start}@media(max-width:900px){.mxgrid{grid-template-columns:minmax(0,1fr)}}
+.mxpick h4{margin:12px 0 4px}.mxpick .chk{display:flex;gap:8px;align-items:center;padding:3px 0;font-weight:400}.mxpick .chk span{flex:1;min-width:0}.mxpick b{font-weight:500;font-variant-numeric:tabular-nums}.mxpick button{height:24px;min-height:0;padding:0 7px}
+.mxsave{margin-top:12px}.mxsave input{flex:1;min-width:130px}.mxv{font-size:17px;font-weight:500;max-width:70ch}#mxS{margin:10px 0 4px}#mix h3{margin:18px 0 6px}
+.mxsvg{display:block;overflow:visible}.mxsvg text{font:500 12px "Fira Sans Condensed",sans-serif;fill:var(--mute)}.mxsvg .n{fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}.mxsvg .h{fill:var(--cps);opacity:.4}.mxsvg .base{stroke:var(--edge)}.mxsvg .b{fill:var(--nat);opacity:.55}.mxsvg .s{stroke:var(--nat);stroke-width:1.5}.mxsvg .m{stroke:var(--acc);stroke-width:2.5}.mxsvg .mt{fill:var(--ink);font-weight:600}
+.mxb{width:30%;min-width:110px}.mxbar{position:relative;height:14px;background:var(--line);border-radius:2px}.mxbar i{position:absolute;top:0;bottom:0;background:var(--cps);opacity:.55;border-radius:2px}.mxbar u{position:absolute;top:-2px;bottom:-2px;width:3px;margin-left:-1px;background:var(--ink)}
+@media(max-width:900px){.mxpick{max-height:290px;overflow:auto;border:1px solid var(--line);border-radius:4px;padding:0 10px 8px}}

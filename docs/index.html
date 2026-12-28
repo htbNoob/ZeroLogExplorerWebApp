@@ -10,8 +10,8 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/FiraSansCondensed-500.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="vendor/uPlot.min.css?v=2026-12-28-9">
-<link rel="stylesheet" href="css/app.css?v=2026-12-28-9">
+<link rel="stylesheet" href="vendor/uPlot.min.css?v=2026-12-28-10">
+<link rel="stylesheet" href="css/app.css?v=2026-12-28-10">
 <script>try{const t=JSON.parse(localStorage.getItem('zle.v1')||'{}').look;if(t)document.documentElement.dataset.theme=t}catch(e){}
 // table cells carry the name of their column, which phones show above the value
 new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -55,7 +55,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <div class="kscale" id="kScale" style="margin-top:10px"></div>
    </div>
    <div id="parts">
-    <nav class="subs" aria-label="Parts of the analysis"><a href="#analysis/events">Episodes and places</a><a href="#analysis/test">Source test</a><a href="#analysis/trends">Over time</a><a href="#analysis/distributions">Distributions</a><a href="#analysis/fits">Statistics and fits</a><a href="#analysis/energy">Energy model</a><a href="#analysis/guide">k guide</a></nav>
+    <nav class="subs" aria-label="Parts of the analysis"><a href="#analysis/events">Episodes and places</a><a href="#analysis/test">Source test</a><a href="#analysis/mix">Mix of sources</a><a href="#analysis/trends">Over time</a><a href="#analysis/distributions">Distributions</a><a href="#analysis/fits">Statistics and fits</a><a href="#analysis/energy">Energy model</a><a href="#analysis/guide">k guide</a></nav>
     <p class="panel mute nolog" id="needNote">These parts need a log. <button id="exLog2" type="button">Try an example log</button></p>
 
     <div data-pane="events" class="stackp needslog">
@@ -84,6 +84,16 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
      </div>
     </div>
 
+    <div data-pane="mix" class="panel needslog" id="mix" hidden>
+     <div class="head"><h2>Mix of sources</h2><label>Values <select id="mxNet"><option value="net">Net of background</option><option value="raw">Raw</option></select></label><label class="chk" id="mxEpL"><input type="checkbox" id="mxEp" checked>Leave out episodes</label><label class="chk" id="mxCosL"><input type="checkbox" id="mxCosOn" checked>Take off cosmic radiation</label><label id="mxAltL">Altitude, m <input id="mxAlt" type="number" min="0" max="5000" step="50" value="100" style="width:72px"></label><label>Intervals <select id="mxInt"><option value="600">10 min</option><option value="1800">30 min</option><option value="3600" selected>1 hour</option><option value="10800">3 hours</option><option value="21600">6 hours</option><option value="86400">1 day</option></select></label>
+      <details class="help"><summary>About</summary><div><p>Every source gives its own number of counts per microsievert, k. This page looks for a mix of the ticked sources that gives both the measured count rate and the measured dose rate of the analysis window.</p><p>The device reports only these two values, no pulse heights. So two sources have one solution; with three or more, many mixes fit equally well, and the bars show how much each source could contribute. K-40, uranium and thorium in walls lie close together and can hardly be told apart this way.</p><p>The k values come from a Geant4 simulation of the sensor, the case, the battery and the decays of the nuclides in walls and soil. They are given an error of 8 %, about the difference to the specification at Co-60. Better still are samples that you measured yourself: analyse a window with the source, then save it below.</p><p>Cosmic radiation: the simulation gives its count rate, but no fixed rule for the size of pulses explains both the readings on a flight and at home. The device seems to treat large pulses differently at low rates. So its dose near the ground is left open between zero and the simulated value, and the flight uses the measured k.</p></div></details></div>
+     <div class="mxgrid"><div><div class="bar"><button type="button" data-mxp="in">Indoors</button><button type="button" data-mxp="out">Outdoors</button><button type="button" data-mxp="smp">Sample</button><button type="button" data-mxp="med">Patient</button></div><div id="mxPick" class="mxpick"></div>
+      <div class="bar mxsave"><input id="mxName" type="text" placeholder="Name, e.g. KCl 1 kg" aria-label="Name of your sample" maxlength="60"><button type="button" id="mxSave">Save this window as a sample</button></div><p class="small" id="mxMsg" role="status"></p></div>
+      <div><p class="mxv" id="mxV"></p><div id="mxS"></div><p class="note" id="mxNote"></p>
+       <div class="scroll"><table class="mxt"><thead><tr><th>Source</th><th>k</th><th>Possible share</th><th>cps, 68 % range</th><th>typical</th><th>µSv/h</th></tr></thead><tbody id="mxBody"></tbody></table></div>
+       <div id="mxTH" hidden><h3>The two sources over time</h3><div id="mxT" class="ch"></div></div>
+       <h3>What the sensor sees</h3><div id="mxP" class="ch"></div><p class="note">Simulated pulse heights of the first four ticked sources. They would separate the sources much better, but the Zero reports only their number and the dose.</p></div></div>
+    </div>
     <div data-pane="test" class="panel needslog" id="hyp" hidden>
      <div class="head"><h2>Single line or natural mix?</h2>
       <label>Interval <select id="hyInt"><option value="300">5 min</option><option value="900" selected>15 min</option><option value="3600">1 hour</option></select></label>
@@ -160,8 +170,8 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <div data-pane="energy" class="panel" id="cal" hidden>
      <div class="cols2" style="column-gap:32px">
       <div><div class="head"><h2>Energy calibration</h2></div>
-       <p class="small">k is turned into an equivalent photon energy with one of these models: a Monte Carlo simulation of the Zero's 14 mm plastic detector (anchored to the spec points), a power law through the points below, a response curve you import, or your own calibration from the <a href="#live/calibrate">Live tab</a>.</p>
-       <div class="bar"><label>Energy model <select id="calModel"><option value="sim">Simulated detector response</option><option value="pl">Power law through the points below</option><option value="imp">Imported response curve</option><option value="fit" disabled>Your calibration (Live tab, none yet)</option></select></label>
+       <p class="small">k is turned into an equivalent photon energy with one of these models: a Geant4 simulation of the Zero's 14 mm plastic detector (scaled so that Cs-137 reads 16), the simpler simulation of the original project, a power law through the points below, a response curve you import, or your own calibration from the <a href="#live/calibrate">Live tab</a>.</p>
+       <div class="bar"><label>Energy model <select id="calModel"><option value="g4">Geant4 simulation</option><option value="sim">Older, simpler simulation</option><option value="pl">Power law through the points below</option><option value="imp">Imported response curve</option><option value="fit" disabled>Your calibration (Live tab, none yet)</option></select></label>
         <button id="calReset" type="button">Back to the simulated model</button><span class="btn file">Import curve (CSV)<input id="calImp" type="file" accept=".csv,text/csv,text/plain" aria-label="Import a response curve"></span></div>
        <p class="note" id="impInfo"></p><p class="small" id="calFit" style="margin:8px 0"></p>
        <div class="scroll"><table><thead><tr><th>Source</th><th style="width:7.5em">Energy (keV)</th><th style="width:6.5em">k</th><th style="width:2.5em"></th></tr></thead><tbody id="calBody"></tbody></table></div>
@@ -415,48 +425,52 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   </div>
  </div>
  <div data-pane="method" class="cols2" hidden>
-  <div class="panel"><div class="head"><h2>Detector response k(E)</h2><button id="simCopy">Copy as CSV</button></div><div id="simResp" class="ch"></div><p class="note">Simulated k for single energies, with a band for a pulse threshold of 10 to 30 keV, against the power law, the spec points and your calibration points. Below about 150 keV the response depends on the unknown threshold, so energies there stay unreliable. The statistical error of the simulated curve is below 1 %, thinner than the line. <span id="simMsg" role="status"></span></p></div>
+  <div class="panel"><div class="head"><h2>Detector response k(E)</h2><button id="simCopy">Copy as CSV</button></div><div id="simResp" class="ch"></div><p class="note">k for single photon energies from 30 keV to 300 MeV, simulated with Geant4. The band shows how much is unknown: below 200 keV the pulse threshold (10 to 30 keV), above 3 MeV the weight that the device gives to large pulses. Above about 10 MeV the curve flattens, because fast electrons cross the small sensor and always leave a similar energy; k no longer tells the energy there. The older simulation left out electrons from the case and pair production. <span id="simMsg" role="status"></span></p></div>
   <div class="panel"><h2 style="margin-bottom:8px">How it was done</h2><ul class="small tight">
-   <li>Photons from K-40, the uranium series (radium onwards) and the thorium series, emitted uniformly in 100 cm of soil, 20 cm concrete or 24 cm brick walls of a 4 × 5 × 2.8 m room; photoelectric absorption and Compton scattering (Klein–Nishina) with cross sections from xraylib; Rayleigh scattering and pair production left out.</li>
+   <li><b>Original simulation</b> (used in the Radiation fields and Simulation lab tabs): photons from K-40, the uranium series (radium onwards) and the thorium series, emitted uniformly in 100 cm of soil, 20 cm concrete or 24 cm brick walls of a 4 × 5 × 2.8 m room; photoelectric absorption and Compton scattering (Klein–Nishina) with cross sections from xraylib; Rayleigh scattering and pair production left out.</li>
    <li>Checked against reference air-kerma coefficients: outdoor K-40 0.042 nGy/h per Bq/kg (reference 0.0417); the main-line lists for uranium and thorium came out 13% low and were scaled to the reference; the concrete room then lands within 5 to 9% of the EU reference room.</li>
    <li>Detector: 14 mm polystyrene cube in a 1.5 mm polycarbonate case, pulse threshold 20 keV, scaled so Cs-137 reads 16 and tilted slightly so Co-60 reads 8. Dose is H*(10) from ICRP 74 conversion coefficients.</li>
+   <li><b>Geant4:</b> version 11.4.3 with the most detailed electromagnetic physics, 48 photon energies plus electrons, positrons, muons, protons and neutrons. Without any scaling it gives 16.8 counts per second per µSv/h for Cs-137 (specification: 16) and 8.9 for Co-60 (specification: 8). The dose reading is modelled as a weight per pulse that gives the right dose from 100 keV to 3 MeV. The position of battery and circuit board is assumed.</li>
+   <li><b>Sources in Geant4:</b> the nuclides decay with all their daughters in 20 cm concrete walls or in soil. The dose rates agree with the published values within 5 % outdoors and 11 % indoors. The code is in the <a href="https://github.com/htbNoob/ZeroLogExplorerWebApp/tree/main/simulation-geant4" target="_blank" rel="noopener">simulation-geant4 folder</a>. Spectra of cosmic radiation: PARMA/EXPACS (T. Sato, 2015).</li>
    <li>The C and OpenMC sources are in the <a href="https://github.com/htbNoob/zero-log-explorer/tree/main/simulation" target="_blank" rel="noopener">simulation folder of the original project</a>; OpenMC repeats the detector and room parts with full physics, and its output can be imported under <a href="#analysis/energy">Energy model</a>.</li></ul></div>
  </div>
 </section>
 </main>
 <footer>Runs entirely in your browser; files are not uploaded. Not a Radiacode product. Charts by uPlot (MIT, © Leon Sorokin). Nuclide data: IAEA IsotopeBrowser (MIT, © IAEA Nuclear Data Section). Device protocol after radiacode (© Maxim Andreev) and radiacode.js (© bsharper), both MIT. Typeface: Fira Sans (OFL). <a href="https://github.com/htbNoob/ZeroLogExplorerWebApp" target="_blank" rel="noopener">Source code</a></footer>
-<script src="vendor/uPlot.iife.min.js?v=2026-12-28-9" defer></script>
-<script src="js/data-simulation.js?v=2026-12-28-9" defer></script>
-<script src="js/data-simulation-errors.js?v=2026-12-28-9" defer></script>
-<script src="js/data-threshold.js?v=2026-12-28-9" defer></script>
-<script src="js/data-crosssections.js?v=2026-12-28-9" defer></script>
-<script src="js/data-iaea.js?v=2026-12-28-9" defer></script>
-<script src="js/core.js?v=2026-12-28-9" defer></script>
-<script src="js/response.js?v=2026-12-28-9" defer></script>
-<script src="js/episodes.js?v=2026-12-28-9" defer></script>
-<script src="js/charts.js?v=2026-12-28-9" defer></script>
-<script src="js/results.js?v=2026-12-28-9" defer></script>
-<script src="js/stretches.js?v=2026-12-28-9" defer></script>
-<script src="js/route.js?v=2026-12-28-9" defer></script>
-<script src="js/nuclides.js?v=2026-12-28-9" defer></script>
-<script src="js/fields.js?v=2026-12-28-9" defer></script>
-<script src="js/lab.js?v=2026-12-28-9" defer></script>
-<script src="js/compare.js?v=2026-12-28-9" defer></script>
-<script src="js/sourcetest.js?v=2026-12-28-9" defer></script>
-<script src="js/analysis.js?v=2026-12-28-9" defer></script>
-<script src="js/statistics.js?v=2026-12-28-9" defer></script>
-<script src="js/calsources.js?v=2026-12-28-9" defer></script>
-<script src="js/protocol.js?v=2026-12-28-9" defer></script>
-<script src="js/link.js?v=2026-12-28-9" defer></script>
-<script src="js/recording.js?v=2026-12-28-9" defer></script>
-<script src="js/meters.js?v=2026-12-28-9" defer></script>
-<script src="js/live.js?v=2026-12-28-9" defer></script>
-<script src="js/export.js?v=2026-12-28-9" defer></script>
-<script src="js/calibration.js?v=2026-12-28-9" defer></script>
-<script src="js/wiring.js?v=2026-12-28-9" defer></script>
-<script src="js/tracks.js?v=2026-12-28-9" defer></script>
-<script src="js/stations.js?v=2026-12-28-9" defer></script>
-<script src="js/example.js?v=2026-12-28-9" defer></script>
-<script src="js/start.js?v=2026-12-28-9" defer></script>
+<script src="vendor/uPlot.iife.min.js?v=2026-12-28-10" defer></script>
+<script src="js/data-simulation.js?v=2026-12-28-10" defer></script>
+<script src="js/data-simulation-errors.js?v=2026-12-28-10" defer></script>
+<script src="js/data-threshold.js?v=2026-12-28-10" defer></script>
+<script src="js/data-geant4.js?v=2026-12-28-10" defer></script>
+<script src="js/data-crosssections.js?v=2026-12-28-10" defer></script>
+<script src="js/data-iaea.js?v=2026-12-28-10" defer></script>
+<script src="js/core.js?v=2026-12-28-10" defer></script>
+<script src="js/response.js?v=2026-12-28-10" defer></script>
+<script src="js/episodes.js?v=2026-12-28-10" defer></script>
+<script src="js/charts.js?v=2026-12-28-10" defer></script>
+<script src="js/results.js?v=2026-12-28-10" defer></script>
+<script src="js/stretches.js?v=2026-12-28-10" defer></script>
+<script src="js/route.js?v=2026-12-28-10" defer></script>
+<script src="js/nuclides.js?v=2026-12-28-10" defer></script>
+<script src="js/fields.js?v=2026-12-28-10" defer></script>
+<script src="js/lab.js?v=2026-12-28-10" defer></script>
+<script src="js/compare.js?v=2026-12-28-10" defer></script>
+<script src="js/sourcetest.js?v=2026-12-28-10" defer></script>
+<script src="js/analysis.js?v=2026-12-28-10" defer></script>
+<script src="js/statistics.js?v=2026-12-28-10" defer></script>
+<script src="js/cocktail.js?v=2026-12-28-10" defer></script>
+<script src="js/calsources.js?v=2026-12-28-10" defer></script>
+<script src="js/protocol.js?v=2026-12-28-10" defer></script>
+<script src="js/link.js?v=2026-12-28-10" defer></script>
+<script src="js/recording.js?v=2026-12-28-10" defer></script>
+<script src="js/meters.js?v=2026-12-28-10" defer></script>
+<script src="js/live.js?v=2026-12-28-10" defer></script>
+<script src="js/export.js?v=2026-12-28-10" defer></script>
+<script src="js/calibration.js?v=2026-12-28-10" defer></script>
+<script src="js/wiring.js?v=2026-12-28-10" defer></script>
+<script src="js/tracks.js?v=2026-12-28-10" defer></script>
+<script src="js/stations.js?v=2026-12-28-10" defer></script>
+<script src="js/example.js?v=2026-12-28-10" defer></script>
+<script src="js/start.js?v=2026-12-28-10" defer></script>
 </body>
 </html>

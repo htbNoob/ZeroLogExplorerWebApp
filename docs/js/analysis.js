@@ -1,7 +1,7 @@
 /* ---------- orchestration ---------- */
 const HIST=[];
 function setWin(a,b){WIN=[Math.max(a,D.t[0]),Math.min(b,D.t[D.n-1]+1)];$('w0').value=toLocalInput(WIN[0]);$('w1').value=toLocalInput(WIN[1])}
-function refreshAnalysis(){if(!D)return;AUTOBG=autoBg();renderResult();renderSimTable();drawHyp();renderEpisodes();renderSegments();const b=computeBins(BG);drawK(b);drawScatter(b);drawDaily();drawHist();drawKHist();drawStats();charts.tl&&charts.tl.redraw(false,false)}
+function refreshAnalysis(){if(!D)return;AUTOBG=autoBg();renderResult();renderSimTable();drawHyp();renderEpisodes();renderSegments();const b=computeBins(BG);drawK(b);drawScatter(b);drawDaily();drawHist();drawKHist();drawStats();drawMix();charts.tl&&charts.tl.redraw(false,false)}
 function refreshAll(){if(!D){colors();drawSimCharts();return}colors();drawSimCharts();findEpisodes();findSegments();renderPlaces();drawTimeline();refreshAnalysis()}
 function loadParts(parts,label){
   build(parts);tlRange=null;showLog(true);STRANGE={h:null,t:null};store.stPl='';HIST.length=0;$('back').hidden=true;
@@ -62,9 +62,9 @@ $('epBody').addEventListener('keydown',e=>{if(e.key==='Enter'){e.target.click()}
 const calChanged=()=>{store.cal=cal;save();renderCal();refreshAnalysis();drawSimCharts();syncModelSel();renderCalPts();drawCalChart();if(CALCUR)pickCalSrc()};
 $('calBody').addEventListener('change',e=>{const i=+e.target.dataset.i,f=e.target.dataset.f;if(!f)return;cal[i][f]=f==='n'?e.target.value:+e.target.value;calChanged()});
 $('calBody').addEventListener('click',e=>{const d=e.target.dataset.del;if(d!=null){cal.splice(+d,1);calChanged()}});
-if(CALMODEL==='imp'&&!IMPORTED)CALMODEL='sim';if(CALMODEL==='fit'&&!(store.calFit&&store.calFit.p))CALMODEL='sim';$('calModel').value=CALMODEL;
+if(CALMODEL==='imp'&&!IMPORTED)CALMODEL='g4';if(CALMODEL==='fit'&&!(store.calFit&&store.calFit.p))CALMODEL='g4';$('calModel').value=CALMODEL;
 const impInfo=()=>{$('impInfo').textContent=IMPORTED?`Imported: ${IMPORTED.name||'curve'}, ${IMPORTED.E.length} points, ${Math.round(IMPORTED.E[0])}–${Math.round(IMPORTED.E[IMPORTED.E.length-1])} keV.`:'Import a CSV with two columns: energy in keV and k, for example zero_response_openmc.csv.'};impInfo();
-$('calModel').addEventListener('change',e=>{CALMODEL=e.target.value;if(CALMODEL==='fit'&&!CALFIT){CALMODEL='sim';e.target.value='sim'}if(CALMODEL==='imp'&&!IMPORTED){$('impInfo').textContent='Import a curve first; using the simulation meanwhile.';CALMODEL='sim';e.target.value='sim'}store.calModel=CALMODEL;save();calChanged()});
+$('calModel').addEventListener('change',e=>{CALMODEL=e.target.value;if(CALMODEL==='fit'&&!CALFIT){CALMODEL='g4';e.target.value='g4'}if(CALMODEL==='imp'&&!IMPORTED){$('impInfo').textContent='Import a curve first; using the simulation meanwhile.';CALMODEL='g4';e.target.value='g4'}store.calModel=CALMODEL;save();calChanged()});
 $('calImp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const rows=[];
   for(const line of (await f.text()).split(/\r?\n/)){const n=line.split(/[,;\t ]+/).map(Number).filter(v=>isFinite(v));if(n.length>=2&&n[0]>0&&n[1]>0)rows.push([n[0],n[1]])}
   rows.sort((a,b)=>a[0]-b[0]);if(rows.length<2){$('impInfo').textContent='No energy,k pairs found in that file.';return}

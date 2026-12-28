@@ -8,7 +8,7 @@ const doseOf=(r,n,k,T)=>n>0?n/T/k*Math.max(0,1+0.9*r.g()/Math.sqrt(n)):0;
 const FT=t=>String(Math.round((t+11644473600000)/1000))+'0000000';   // Windows file time with whole seconds
 const cm=(v,n)=>String(+v.toPrecision(n)).replace('.',',');
 // nine days, one record a minute: home, office, walks, a bag of potash, a check source, a flight, uranium glass
-function exampleLog(){const r=seeded(20261228),d0=new Date();d0.setHours(0,0,0,0);d0.setDate(d0.getDate()-9);const kU=predK(CALSRC[3].L(),P0),kK=predK(LINES.K,P0);
+function exampleLog(){const r=seeded(20261228),d0=new Date();d0.setHours(0,0,0,0);d0.setDate(d0.getDate()-9);const kOfSrc=id=>G4.src.find(x=>x.id===id).k,kU=kOfSrc('pU'),kK=kOfSrc('pK');
   const at=(d,h)=>{const t=new Date(d0);t.setDate(t.getDate()+d);t.setMinutes(Math.round(h*60));return t.getTime()};
   const extra=[[at(2,20.2),at(2,21.8),1.75,kK],[at(4,19.0),at(4,19.25),13.5,16],[at(6,10.4),at(6,13.3),4.4,0.95],[at(8,15.1),at(8,15.6),3.2,kU]];
   const out=['Time;Timestamp;Count rate, cps;Dose rate, µSv/h;Count rate error, %;Dose rate error, %;Duration, s;Dose, µSv;Temperature, °C;Events'];

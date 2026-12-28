@@ -36,7 +36,7 @@ function renderCalPts(){const p=CALRES&&CALRES.p;
 function renderCalState(){const f=CALFIT;
   $('clState').innerHTML=CALMODEL==='fit'&&f?`In use: <b>your calibration</b> from ${esc(new Date(f.at).toLocaleString())}, ${f.n} source${f.n>1?'s':''}: threshold ${esc(f.p.T.toFixed(1))} keV, tilt ${esc(f.p.g.toFixed(3))}, scale ${esc(f.p.m.toFixed(3))}.`:
     `In use: <b>${esc(modelName())}</b>${f?`. Your last calibration (${esc(new Date(f.at).toLocaleDateString())}) is saved; pick it in the energy model list or fit again.`:'.'}`;
-  $('clReset').disabled=CALMODEL==='sim';$('clUse').hidden=!(f&&CALMODEL!=='fit')}
+  $('clReset').disabled=CALMODEL==='g4';$('clUse').hidden=!(f&&CALMODEL!=='fit')}
 function fitCal(pts){const P=pts.filter(q=>q.k>0&&q.sk>0&&q.L&&q.L.length);if(!P.length)return null;
   const g0=SIM.tiltGamma,PT=[20,10],PG=[g0,0.15],PM=0.3;
   const w=P.map(q=>(q.k/q.sk)**2),lk=P.map(q=>Math.log(q.k));
@@ -53,7 +53,7 @@ function runFit(){CALRES=fitCal(CALPTS);if(!CALRES){$('clRes').textContent='Noth
   $('clRes').innerHTML=`<b>Fitted from ${r.n} source${r.n>1?'s':''}</b>: threshold ${esc(r.p.T.toFixed(1))} ± ${esc(r.sT.toFixed(1))} keV${r.pinned.T?'':' <span class="mute">(set mostly by the prior; Am-241 or Ba-133 would pin it down)</span>'}, tilt ${esc(r.p.g.toFixed(3))} ± ${esc(r.sG.toFixed(3))}${r.pinned.g?'':' <span class="mute">(prior; needs sources far apart in energy)</span>'}, scale ${esc(r.p.m.toFixed(3))} ± ${esc(r.sM.toFixed(3))}. χ² of the points ${esc(r.chi2.toFixed(1))} for ${r.n} point${r.n>1?'s':''}${r.n>3&&r.chi2/(r.n-3)>3?': the points disagree with each other more than their errors allow; check background, geometry and betas.':'.'} Saved and now used for all k → energy conversions.`;
   CALFIT={p:r.p,sT:r.sT,sG:r.sG,sM:r.sM,n:r.n,at:r.at,chi2:r.chi2};store.calFit=CALFIT;CALMODEL='fit';store.calModel='fit';save();syncModelSel();calChanged();renderCalPts();drawCalChart()}
 function syncModelSel(){const o=$('calModel').querySelector('option[value=fit]');o.disabled=!CALFIT;o.textContent=CALFIT?`Your calibration (${new Date(CALFIT.at).toLocaleDateString()}, ${CALFIT.n} source${CALFIT.n>1?'s':''})`:'Your calibration (Live tab, none yet)';$('calModel').value=CALMODEL}
-function resetModel(){CALMODEL='sim';store.calModel='sim';save();syncModelSel();calChanged();renderCalPts();drawCalChart();pickCalSrc()}
+function resetModel(){CALMODEL='g4';store.calModel='g4';save();syncModelSel();calChanged();renderCalPts();drawCalChart();pickCalSrc()}
 function useSaved(){if(!CALFIT)return;CALMODEL='fit';store.calModel='fit';save();syncModelSel();calChanged();renderCalPts();drawCalChart();pickCalSrc()}
 function drawCalChart(){const el=$('clChart');if(!el)return;const Es=[];for(let e=30;e<=3000;e*=1.04)Es.push(e);
   const d0=Es.map(E=>kDet(E,P0)||null),df=CALFIT?Es.map(E=>kDet(E,CALFIT.p)||null):Es.map(()=>null);

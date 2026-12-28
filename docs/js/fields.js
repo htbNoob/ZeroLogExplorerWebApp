@@ -25,22 +25,19 @@ function drawSimCharts(){
   const ed=Array.from({length:61},(_,j)=>20*150**(j/60)),rel=SIMERR.spec[i];
   drawSpectrum('simSpec',ed,dose.map(v=>v/md),dose.map((v,j)=>v/md*rel[j]),cnt.map(v=>v/mc),cnt.map((v,j)=>v/mc*rel[j]),'share per log energy (max = 1)');
   const pts=cal.filter(p=>p.E>0&&p.k>0);
-  const XE=[...new Set([...SIM.resp.E.filter(e=>e>=60),...pts.map(p=>p.E)])].sort((a,b)=>a-b);
-  const at=(arr,e)=>{const i=SIM.resp.E.indexOf(e);return i<0?null:arr[i]};
-  const tilt=e=>Math.pow(Math.max(e,100)/661.7,SIM.tiltGamma);
-  mount('simResp',{height:280,scales:{x:{time:false,distr:3,log:10},y:{distr:3,log:10}},
-    series:[{value:(u,v)=>v==null?'–':fmt(v,3)+' keV'},
-      {label:'Simulated',stroke:C.cps,width:2.5,points:{show:false},spanGaps:true,value:(u,v)=>v==null?'–':fmt(v,3)},
-      {label:'Threshold 10 keV',stroke:C.cps,width:1,dash:[4,4],points:{show:false},spanGaps:true,value:(u,v)=>v==null?'–':fmt(v,3)},
-      {label:'Threshold 30 keV',stroke:C.cps,width:1,dash:[4,4],points:{show:false},spanGaps:true,value:(u,v)=>v==null?'–':fmt(v,3)},
-      {label:'Power law',stroke:C.mute,width:1.5,dash:[8,5],points:{show:false},value:(u,v)=>v==null?'–':fmt(v,3)},
-      {label:'Calibration points',stroke:C.acc,paths:()=>null,points:{show:true,size:9,fill:C.acc,stroke:C.acc},value:(u,v)=>v==null?'–':fmt(v,3)}],
-    axes:[{...ax(),label:'photon energy, keV',values:(u,v)=>v.map(a=>a==null?'':fmt(a,2))},{...ax(),size:50,label:'k, cps per µSv/h',values:(u,v)=>v.map(a=>a==null?'':fmt(a,2))}],
-    cursor:{drag:{x:false,y:false}}},
-    [XE,XE.map(e=>{const v=at(SIM.resp.kFront,e);return v>0.5?v*tilt(e):null}),XE.map(e=>{const v=at(SIM.resp.lo,e);return v>0.5?v*tilt(e):null}),XE.map(e=>{const v=at(SIM.resp.hi,e);return v>0.5?v*tilt(e):null}),
-     XE.map(e=>16*Math.pow(e/662,-1.09)),XE.map(e=>{const p=pts.find(p=>p.E===e);return p?p.k:null})]);
+  const XE=[...new Set([...G4.E,...SIM.resp.E,...pts.map(p=>p.E)])].sort((a,b)=>a-b),tilt=e=>Math.pow(Math.max(e,100)/661.7,SIM.tiltGamma);
+  const g=arr=>XE.map(e=>{const i=G4.E.indexOf(e);return i<0?null:arr[i]}),cv=(u,v)=>v==null?'–':fmt(v,3),fill=(v,xs)=>XE.map(e=>e<xs[0]||e>xs[xs.length-1]?null:Math.exp(lin(xs.map(Math.log),v.map(Math.log),Math.log(e))));
+  const lo=fill(G4.lo,G4.E),hi=fill(G4.hi,G4.E);
+  mount('simResp',{height:300,scales:{x:{time:false,distr:3,log:10,range:[25,360000]},y:{distr:3,log:10,range:[0.5,130]}},
+    series:[{value:(u,v)=>v==null?'–':eStr(v)},
+      {label:'Geant4',stroke:C.cps,width:2.5,points:{show:false},spanGaps:true,value:(u,v,s,i)=>v==null?'–':`${fmt(v,3)} (${fmt(lo[i],2)} to ${fmt(hi[i],2)})`},
+      {label:'Older simulation',stroke:C.mute,width:1.5,dash:[8,5],points:{show:false},spanGaps:true,value:cv},
+      {label:'Calibration points',stroke:C.acc,paths:()=>null,points:{show:true,size:9,fill:C.acc,stroke:C.acc},value:cv}],
+    axes:[{...ax(),label:'photon energy',values:(u,v)=>v.map(a=>a==null||!/^[13]0*$/.test(String(a))?'':eStr(a))},{...ax(),size:50,label:'k, cps per µSv/h',values:(u,v)=>v.map(a=>a==null?'':fmt(a,2))}],
+    cursor:{drag:{x:false,y:false}},hooks:{drawAxes:[u=>errBand(u,XE,lo,hi,'y',C.cps)]}},
+    [XE,g(G4.k),XE.map(e=>{const i=SIM.resp.E.indexOf(e);return i<0||SIM.resp.kFront[i]<0.5||e<60?null:SIM.resp.kFront[i]*tilt(e)}),XE.map(e=>{const p=pts.find(p=>p.E===e);return p?p.k:null})]);
 }
 $('simSel').innerHTML=SIM.scenarios.map(r=>`<option>${esc(r.name)}</option>`).join('');
 $('simSel').addEventListener('change',drawSimCharts);
-$('simCopy').addEventListener('click',async()=>{const t='energy_keV,k\n'+SIM.resp.E.map((e,i)=>`${e},${(SIM.resp.kFront[i]*Math.pow(Math.max(e,100)/661.7,SIM.tiltGamma)).toPrecision(4)}`).join('\n');
+$('simCopy').addEventListener('click',async()=>{const t='energy_keV,k,k_low,k_high,effective_area_cm2\n'+G4.E.map((e,i)=>[e,G4.k[i],G4.lo[i],G4.hi[i],G4.R[i]].join(',')).join('\n');
   try{await navigator.clipboard.writeText(t);$('simMsg').textContent='Copied.'}catch(e){$('simMsg').textContent='The browser did not allow copying.'}});

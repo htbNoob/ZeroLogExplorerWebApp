@@ -1,8 +1,11 @@
 /* ---------- detector response: simulation, power law or imported curve ---------- */
-let CALMODEL=store.calModel||'sim',IMPORTED=store.imported||null,CURVE=null;
+let CALMODEL=store.calModel||'g4',IMPORTED=store.imported||null,CURVE=null;
 function buildCurve(){
   let E,k;
-  if(CALMODEL==='sim'){E=[];k=[];SIM.resp.E.forEach((e,i)=>{if(e>=150){E.push(e);k.push(SIM.resp.kFront[i]*Math.pow(e/661.7,SIM.tiltGamma))}})}
+  // Geant4: from the highest point (175 keV) to 3 MeV; harder radiation continues the slope there, because the true curve
+  // flattens and would turn small errors of k into huge energies
+  if(CALMODEL==='g4'){E=[];k=[];G4.E.forEach((e,i)=>{if(e>=175&&e<=3000){E.push(e);k.push(G4.k[i])}})}
+  else if(CALMODEL==='sim'){E=[];k=[];SIM.resp.E.forEach((e,i)=>{if(e>=150){E.push(e);k.push(SIM.resp.kFront[i]*Math.pow(e/661.7,SIM.tiltGamma))}})}
   else if(CALMODEL==='imp'&&IMPORTED&&IMPORTED.E.length>1){E=IMPORTED.E.slice();k=IMPORTED.k.slice()}
   else if(CALMODEL==='fit'&&CALFIT){E=[];k=[];THR.E.forEach(e=>{if(e>=150){E.push(e);k.push(kDet(e,CALFIT.p))}})}
   else return null;
@@ -16,7 +19,7 @@ function lin(xs,ys,x){const n=xs.length;
   if(x<=xs[0])return ys[0]+(ys[1]-ys[0])/(xs[1]-xs[0])*(x-xs[0]);
   if(x>=xs[n-1])return ys[n-1]+(ys[n-1]-ys[n-2])/(xs[n-1]-xs[n-2])*(x-xs[n-1]);
   let a=0,b=n-1;while(b-a>1){const m=(a+b)>>1;if(xs[m]<=x)a=m;else b=m}return ys[a]+(ys[b]-ys[a])*(x-xs[a])/(xs[b]-xs[a])}
-const modelName=()=>CALMODEL==='sim'?'simulated detector response':CALMODEL==='fit'?'your calibration':CALMODEL==='imp'?`imported curve${IMPORTED&&IMPORTED.name?' ('+IMPORTED.name+')':''}`:'power law';
+const modelName=()=>CALMODEL==='g4'?'Geant4 simulation':CALMODEL==='sim'?'older simulation':CALMODEL==='fit'?'your calibration':CALMODEL==='imp'?`imported curve${IMPORTED&&IMPORTED.name?' ('+IMPORTED.name+')':''}`:'power law';
 /* ---------- calibration ---------- */
 let fit={a:0,b:-1.09};
 function doFitPL(){

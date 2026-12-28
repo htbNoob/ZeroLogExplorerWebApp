@@ -33,6 +33,13 @@ Chrome, Edge and other Chromium browsers, on a computer or an Android phone, not
 official Radiacode app before connecting, and leave the page in front while recording, because browsers slow down
 hidden pages.
 
+**Mix of sources** (Analysis) looks for the shares of simulated or own measured sources that give both the count rate and
+the dose rate of a window. The device reports only these two numbers, so two sources have one solution; with more, the
+page shows how much each could contribute.
+
+The energy model and the sources come from a Geant4 simulation of the sensor (photons from 30 keV to 300 MeV, cosmic
+particles, and the decays of the nuclides in walls and soil), see [simulation-geant4](simulation-geant4).
+
 Bluetooth is the easier way: switch it on in the Zero's settings and close the Radiacode app on the phone. USB on
 Windows needs the WinUSB driver (for example with [Zadig](https://zadig.akeo.ie)); without a driver the device does not
 even appear in the browser's list. USB on Linux needs a udev rule for the device. The Live tab shows the steps when no

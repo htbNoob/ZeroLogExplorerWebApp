@@ -11,7 +11,7 @@ const ax=()=>({stroke:C.mute,grid:{stroke:C.grid,width:1,filter:round},ticks:{st
 const charts={};
 const ro=new ResizeObserver(es=>{for(const e of es){const u=e.target._u;if(u&&e.target.clientWidth)u.setSize({width:e.target.clientWidth,height:e.target._h})}});
 // chart heights: [wide screen, phone]
-const HEIGHT={stM:[300,260],stR:[104,96],tl:[262,250],kc:[250,230],sc:[290,270],dc:[250,240],hc:[260,240],kh:[290,260],hyc:[230,220],simSpec:[260,230],simResp:[290,250],lbSpec:[250,230],lbScan:[250,230],lvT:[240,230],lvKH:[220,210],clChart:[250,230],geoT:[250,250],geoRefT:[170,170]};
+const HEIGHT={mxT:[230,220],mxP:[220,210],stM:[300,260],stR:[104,96],tl:[262,250],kc:[250,230],sc:[290,270],dc:[250,240],hc:[260,240],kh:[290,260],hyc:[230,220],simSpec:[260,230],simResp:[290,250],lbSpec:[250,230],lbScan:[250,230],lvT:[240,230],lvKH:[220,210],clChart:[250,230],geoT:[250,250],geoRefT:[170,170]};
 const TIMEAXIS=[[31536000,'{YYYY}',null,null,null,null,null,null,1],[2419200,'{MMM}','\n{YYYY}',null,null,null,null,null,1],[86400,'{D} {MMM}','\n{YYYY}',null,null,null,null,null,1],[3600,'{HH}:{mm}','\n{D} {MMM} {YYYY}',null,'\n{D} {MMM}',null,null,null,1],[60,'{HH}:{mm}','\n{D} {MMM} {YYYY}',null,'\n{D} {MMM}',null,null,null,1],[1,':{ss}','\n{D} {MMM} {HH}:{mm}',null,'\n{D} {MMM} {HH}:{mm}',null,'\n{HH}:{mm}',null,1],[0.001,':{ss}.{fff}','\n{D} {MMM} {HH}:{mm}',null,'\n{D} {MMM} {HH}:{mm}',null,'\n{HH}:{mm}',null,1]];
 const narrow=()=>matchMedia('(max-width:700px)').matches;
 // own tick positions for log axes: uPlot's can run into an endless loop when the axis starts between two decades

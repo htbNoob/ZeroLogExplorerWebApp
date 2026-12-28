@@ -131,20 +131,20 @@ function drawHyp(){
   const cmin=C2[im],dof=pts.length-2,s2=dof>0?Math.max(1,cmin/dof):1;
   let ilo=im,ihi=im;while(ilo>0&&(C2[ilo-1]-cmin)/s2<=1)ilo--;while(ihi<G.length-1&&(C2[ihi+1]-cmin)/s2<=1)ihi++;
   const kh=G[im],edge=im<3||im>G.length-4;
-  const sc=n=>SIM.scenarios.find(x=>x.name===n);
+  const g4=(...ids)=>{const s=G4.src.find(x=>x.id===ids[0]),c=G4.cos.gr;return ids[1]?(s.cps+c.cps)/(s.cps/s.k+0.03):s.k};
   const N=[...CAND.map(c=>({...c,k:kMix(c.L)})),
-    {n:'Walls and floors, scattered field (simulated)',c:'n',k:sc('Concrete room, centre').k},
-    {n:'Walls and floors + cosmic (simulated)',c:'n',k:sc('Concrete room, centre').kCos},
-    {n:'Soil outdoors, scattered field (simulated)',c:'n',k:sc('Outdoors on typical soil, 1 m').k},
-    {n:'Soil outdoors + cosmic (simulated)',c:'n',k:sc('Outdoors on typical soil, 1 m').kCos},
-    {n:'K-40 in walls, scattered (simulated)',c:'n',k:SIM.series.K.room},
-    {n:'Uranium series in walls, scattered (simulated)',c:'n',k:SIM.series.U.room},
-    {n:'Thorium series in walls, scattered (simulated)',c:'n',k:SIM.series.Th.room},
+    {n:'Walls and floors, scattered field (simulated)',c:'n',k:g4('mixw')},
+    {n:'Walls and floors + cosmic (simulated)',c:'n',k:g4('mixw',1)},
+    {n:'Soil outdoors, scattered field (simulated)',c:'n',k:g4('mixs')},
+    {n:'Soil outdoors + cosmic (simulated)',c:'n',k:g4('mixs',1)},
+    {n:'K-40 in walls, scattered (simulated)',c:'n',k:g4('kw')},
+    {n:'Uranium series in walls, scattered (simulated)',c:'n',k:g4('uw')},
+    {n:'Thorium series in walls, scattered (simulated)',c:'n',k:g4('tw')},
     ...LABKEEP.filter(l=>l.nat).map(l=>({n:'Lab: '+l.name,c:'n',k:l.k}))].filter(c=>c.k>0);
   if(BG&&BG.k>0)N.push({n:'Same mix as your background',c:'n',k:BG.k,emp:1});
   const own=ownCand();
   HYLIB=[...(own?[own]:[]),...DB,...($('hyIaea').checked?iaeaDB().filter(e=>e.s>=3600):[])].map(c=>({...c,k:kMix(c.L)})).filter(c=>c.k>0);
-  HYLIB.push({n:'Cs-137 fallout in soil, scattered field (simulated)',c:'fis',L:[[661.7,85.1]],k:sc('Chernobyl Cs-137 in soil, 1 m').k});
+  HYLIB.push({n:'Cs-137 fallout in soil, scattered field (simulated)',c:'fis',L:[[661.7,85.1]],k:g4('cs')});
   LABKEEP.filter(l=>!l.nat).forEach(l=>HYLIB.push({n:'Lab: '+l.name,c:'own',L:[[662,1]],k:l.k}));
   for(const c of [...N,...HYLIB]){c.D=(chi(c.k)-cmin)/s2;c.rel=Math.exp(-c.D/2)}
   N.sort((a,b)=>a.D-b.D);HYLIB.sort((a,b)=>a.D-b.D);

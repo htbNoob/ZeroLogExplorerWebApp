@@ -32,7 +32,7 @@ function kDet(E,p){const c=kRaw(661.7,p.T),r=kRaw(E,p.T);return r>0&&c>0?p.m*16*
 let CALFIT=store.calFit&&store.calFit.p?store.calFit:null;
 const curP=()=>CALMODEL==='fit'&&CALFIT?CALFIT.p:P0;
 // k of one line: below 150 keV the full simulated response (it depends on the threshold), above it the energy model
-function kLine(E){if((CALMODEL==='sim'||CALMODEL==='fit')&&E<150)return kDet(E,curP());return kOf(E)}
+function kLine(E){if(CALMODEL==='g4'&&E<175)return Math.exp(lin(G4.E.map(Math.log),G4.k.map(Math.log),Math.log(Math.max(30,E))));if((CALMODEL==='sim'||CALMODEL==='fit')&&E<150)return kDet(E,curP());return kOf(E)}
 function predK(L,p){let num=0,den=0;for(const [E,y] of L){const h=y*hstar(E);num+=h*kDet(E,p);den+=h}return den>0?num/den:null}
 function eMean(L){let a=0,b=0;for(const [E,y] of L){const h=y*hstar(E);a+=h*E;b+=h}return b>0?a/b:null}
 
