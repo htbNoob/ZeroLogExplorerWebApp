@@ -83,21 +83,25 @@ function histogram(v,q,o){const disc=q==='c',s=v.slice().sort((a,b)=>a-b),n=s.le
   const iqr=s[Math.floor(.75*(n-1))]-s[Math.floor(.25*(n-1))],fd=Math.min(80,Math.max(8,Math.round((hi-lo)/(2*(iqr||(hi-lo)/5)/Math.cbrt(n)))));let nb=o.bins||fd,w;
   if(disc){w=Math.max(1,Math.round((hi-lo+1)/nb));nb=Math.max(1,Math.ceil((hi-lo+1)/w))}else w=(hi-lo)/nb;
   const h=new Array(nb).fill(0),e=Array.from({length:nb+1},(_,i)=>lo+i*w),mem=Array.from({length:nb},()=>[]);let out=0;v.forEach((x,i)=>{let b=Math.floor((x-lo)/w+(disc?1e-9:0));if(!disc&&b===nb&&x<=hi+1e-12)b=nb-1;if(b<0||b>=nb){out++;return}h[b]++;mem[b].push(i)});
-  return {h,e,w,nb,disc,lo,hi:e[nb],out,mem,n:h.reduce((a,b)=>a+b,0),v:v.filter(x=>x>=lo&&x<=e[nb])}}
+  return {h,e,w,nb,disc,lo,hi:e[nb],out,open:o.from==null&&o.to==null&&!out,mem,n:h.reduce((a,b)=>a+b,0),v:v.filter(x=>x>=lo&&x<=e[nb])}}
 function binProbs(M,p,H){const P=new Array(H.nb);for(let i=0;i<H.nb;i++){const a=H.e[i],b=H.e[i+1];let s=0;
     if(M.pmf)for(let k=Math.max(0,Math.round(a));k<b-1e-9;k++)s+=M.pmf(k,p);
     else{const x0=H.disc?a-0.5:a,x1=H.disc?b-0.5:b;s=M.cdf?M.cdf(x0,x1,p,H):simpson(x=>M.pdf(x,p),x0,x1)}
     P[i]=s>0&&isFinite(s)?s:0}return P}
 function fitHist(M,H){const r=robust(H.v),np=M.pars.length;if(H.h.filter(x=>x>0).length<=np)return null;
-  // Poisson likelihood ratio of all bins (Baker and Cousins); the total is free
-  const expd=p=>{const P=binProbs(M,p,H),S=P.reduce((a,b)=>a+b,0);return S>0?P.map(x=>x*H.n/S):null};
-  const f=p=>{if(!M.ok(p,H))return 1e12;const E=expd(p);if(!E)return 1e12;let s=0;for(let i=0;i<H.nb;i++){const m=Math.max(E[i],1e-60),n=H.h[i];s+=2*(n>0?m-n+n*Math.log(n/m):m)}return isFinite(s)?s:1e12};
+  // Poisson likelihood ratio of all bins (Baker and Cousins); the total is free. If the axis shows every value, a function
+  // that puts part of itself outside is wrong there too (full); with a chosen fit range only the shape inside counts
+  const full=H.open&&!M.own;let miss=0;
+  const expd=p=>{const P=binProbs(M,p,H),S=P.reduce((a,b)=>a+b,0);if(!(S>0))return null;miss=full?H.n*Math.max(0,1-S):0;return P.map(x=>x*H.n/(full?Math.max(1,S):S))};
+  const f=p=>{if(!M.ok(p,H))return 1e12;const E=expd(p);if(!E)return 1e12;let s=2*miss;for(let i=0;i<H.nb;i++){const m=Math.max(E[i],1e-60),n=H.h[i];s+=2*(n>0?m-n+n*Math.log(n/m):m)}return isFinite(s)?s:1e12};
   let best=null;for(const x0 of M.init(r)){const st=x0.map((v,i)=>Math.max(Math.abs(v)*0.15,/mean|centre|median/.test(M.pars[i])&&!/relative/.test(M.pars[i])?r.sd*0.4:1e-6));const q=minimise2(f,x0,st);if(!best||q.f<best.f)best=q}
   if(!best||best.f>=1e11)return null;const p=best.x;if(M.id==='gauss2'&&p[0]>p[2]){[p[0],p[2]]=[p[2],p[0]];[p[1],p[3]]=[p[3],p[1]];p[4]=100-p[4]}
   const C=covariance(f,p,p.map(v=>Math.abs(v)*0.02+1e-6)),E=expd(p);
+  // a parameter that stopped at its limit is not a measurement
+  const edge=p.some((v,i)=>[-1,1].some(d=>{const q=p.slice();q[i]+=d*(Math.abs(v)*.002+1e-9);return !M.ok(q,H)}));
   // goodness of fit with neighbouring bins joined until at least five are expected in each
   let chi=0,nb=0,a=0,b=0;const G=[];for(let i=0;i<H.nb;i++){a+=H.h[i];b+=E[i];if(b>=5){G.push([a,b]);a=b=0}}if(G.length&&(a||b)){G[G.length-1][0]+=a;G[G.length-1][1]+=b}for(const [n,m] of G){chi+=(n-m)**2/m;nb++}
-  const ndf=nb-np-1;return {M,p,e:C?C.map((c,i)=>Math.sqrt(c[i])):p.map(()=>null),E,chi,ndf,P:chiP(chi,ndf),bic:best.f+np*Math.log(H.n),dev:best.f,np}}
+  const ndf=nb-np-1;return {M,p,edge,scale:H.n/(full?1:binProbs(M,p,H).reduce((a,b)=>a+b,0)),e:C&&!edge?C.map((c,i)=>Math.sqrt(c[i])):p.map(()=>null),E,chi,ndf,P:chiP(chi,ndf),bic:best.f+np*Math.log(H.n),dev:best.f,np}}
 
 /* ---------- baselines over time ---------- */
 const TH=t=>{const d=new Date(t*1000);return d.getHours()+d.getMinutes()/60+d.getSeconds()/3600};
@@ -182,7 +186,7 @@ function histView(G,used,q,none){const Q=STQ[q],v=used.map(g=>stVal(q,g)),R0=STR
   const cur=R.find(r=>r.M.id===stGet('stDm'))||(q==='c'?R[0]:R.find(r=>r.M.id==='gauss')||R[0]);
   const x=H.h.map((_,i)=>H.disc?(H.e[i]+H.e[i+1]-1)/2:(H.e[i]+H.e[i+1])/2),y0=H.h.map(poisLo),y1=H.h.map(poisHi),lg=stGet('stLog')==='3',xr=[H.e[0]-(H.disc?.5:0)-.02*(H.hi-H.lo),H.hi-(H.disc?.5:0)+.02*(H.hi-H.lo)];
   // smooth curve: expected number per bin width, so that it runs through the expected bar heights
-  const S=binProbs(cur.M,cur.p,H).reduce((a,b)=>a+b,0),cx=[],cy=[];if(cur.M.pmf){x.forEach((a,i)=>{cx.push(a);cy.push(cur.E[i])})}else for(let i=0;i<=300;i++){const a=H.e[0]+(H.hi-H.e[0])*i/300-(H.disc?.5:0),w=H.w;cx.push(a);cy.push((cur.M.cdf?cur.M.cdf(a-w/2,a+w/2,cur.p,H):simpson(z=>cur.M.pdf(z,cur.p),a-w/2,a+w/2))*H.n/S)}
+  const cx=[],cy=[];if(cur.M.pmf){x.forEach((a,i)=>{cx.push(a);cy.push(cur.E[i])})}else for(let i=0;i<=300;i++){const a=H.e[0]+(H.hi-H.e[0])*i/300-(H.disc?.5:0),w=H.w;cx.push(a);cy.push((cur.M.cdf?cur.M.cdf(a-w/2,a+w/2,cur.p,H):simpson(z=>cur.M.pdf(z,cur.p),a-w/2,a+w/2))*cur.scale)}
   const dr=dragRange((a,b)=>{STRANGE.h={q,a,b};runStats()});
   const u=mount('stM',{height:300,scales:{x:{time:false,range:()=>xr},y:lg?{distr:3,log:10,range:[0.4,Math.max(...y1)*1.3]}:{range:[0,Math.max(...y1,...cy)*1.05]}},
     series:[{label:Q.axis.split(',')[0],value:(u,v,s,i)=>v==null?'–':H.disc?(H.w>1?`${H.e[i]} to ${H.e[i+1]-1}`:`${H.e[i]}`):`${fmt(H.e[i],3)} to ${fmt(H.e[i+1],3)}`},{label:'Intervals',...barStyle(),paths:uPlot.paths.bars({size:[0.94,120]}),points:{show:false},value:(u,v,s,i)=>v==null?'–':`${H.h[i]} (${poisLo(H.h[i]).toFixed(1)} to ${poisHi(H.h[i]).toFixed(1)})`},{label:cur.M.n,stroke:C.acc,width:2,paths:()=>null,points:{show:false},value:(u,v)=>v==null?'–':fmt(v,3)}],
@@ -193,7 +197,7 @@ function histView(G,used,q,none){const Q=STQ[q],v=used.map(g=>stVal(q,g)),R0=STR
   const best=STQUICK?cur.bic:cmpTable(R,cur),m=v.reduce((a,b)=>a+b,0)/v.length;
   $('stPar').innerHTML=cur.M.pars.map((n,i)=>{const [a,b]=digits(cur.p[i],cur.e[i]);const loc=/^(mean|centre|median)/.test(n)&&!/variation/.test(n),c=q==='c'&&/^mean/.test(n)?`, that is ${fmt(cur.p[i]/G.T,4)} cps`:q==='k'&&loc?`, ≈ ${eText(cur.p[i])}`:Q.unit&&q!=='c'&&cur.M.id!=='own'&&!/%|ν/.test(n)?`, ${Q.unit}`:'';return parRow(n+c,a,b)}).join('')+parRow('intervals used',`${H.n} of ${G.length}`);
   const ex=[];if(q==='c'){const s2=v.reduce((a,b)=>a+(b-m)**2,0)/(v.length-1),F=s2/m,eF=F*Math.sqrt(2/(v.length-1));ex.push(`The counts vary ${fmt(F,3)} ± ${fmt(eF,1)} times as much as counting noise (variance divided by mean; 1 means pure chance${F<1-3*eF?', and below 1 means that the device smooths its readings':''}).`)}
-  if(H.out)ex.push(`${H.out} interval${H.out>1?'s lie':' lies'} outside the plotted range and ${H.out>1?'are':'is'} not fitted.`);if(cur.e.some(e=>e==null))ex.push('Some parameters are not determined by these data.');
+  if(H.out)ex.push(`${H.out} interval${H.out>1?'s lie':' lies'} outside the plotted range and ${H.out>1?'are':'is'} not fitted.`);if(cur.edge)ex.push('A parameter stopped at its limit, so these data do not fix this function; the values are given without errors.');else if(cur.e.some(e=>e==null))ex.push('Some parameters are not determined by these data.');
   verdict(cur,best,R,ex);$('stInfo').textContent=`${H.n} intervals of ${fmtDur(G.T)} (${G.m} record${G.m>1?'s':''} each). Error bars: 68 % Poisson interval. χ² with neighbouring bins joined until five or more are expected.`;
   STR={csv:()=>['bin_from;bin_to;intervals;low68;high68;expected_'+cur.M.id,...H.h.map((n,i)=>[H.e[i],H.disc?H.e[i+1]-1:H.e[i+1],n,poisLo(n),poisHi(n),cur.E[i]].map(z=>+(+z).toPrecision(6)).join(';'))].join('\n')+'\n',name:'distribution'}}
 function timeView(G,used,q,none){const Q=STQ[q],cnt=q==='c',tm=(G[0].t0+G[G.length-1].t1)/2,R0=STRANGE.t;
