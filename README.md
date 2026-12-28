@@ -63,6 +63,21 @@ their standard error, smoothed curves a band. In simulated steady fields 66 to 7
 error bar of the true value. The errors of the stored simulations come from 20 independent reruns; they are
 statistics only and say nothing about unknown material activities or the detector model.
 
+## Statistics and fits
+
+A tab in the analysis, for the chosen window, for all places or a single one, with or without the episodes:
+
+- **Distribution** of counts, dose rate or k per interval, with adjustable interval length, bins and fit range. Functions:
+  Poisson, negative binomial, Gaussian, two and three Gaussians, Gaussian on a flat baseline, Student t, log-normal,
+  gamma, or a formula of your own. Binned maximum likelihood (Baker and Cousins 1984).
+- **Baseline over time**: constant, line, parabola, cubic, daily wave, line with daily wave, decay to a level, step, or
+  a formula of your own. Weighted least squares; intervals that stick out are listed.
+- **Noise and interval length**: Allan deviation against interval length, compared with counting noise.
+
+Each fit gives parameters with errors, χ², p-value, distances in σ and a comparison of all functions by BIC, and can be
+saved as CSV. Checked against scipy (same parameters and deviance) and with 300 invented data sets per function:
+fitted values scatter by 0.9 to 1.1 of the stated errors, and p falls below 0.05 in 3 to 7 % of the cases.
+
 ## Publishing with GitHub Pages
 
 Settings, Pages, "Deploy from a branch", branch `main`, folder `/docs`. There is no build step: `docs/` is the page.

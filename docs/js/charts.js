@@ -3,7 +3,7 @@ let C={};
 function colors(){const p=document.createElement('span');document.body.appendChild(p);const g=v=>{p.style.color=`var(${v})`;return getComputedStyle(p).color};
   C={ink:g('--ink'),mute:g('--mute'),grid:g('--grid'),cps:g('--cps'),dose:g('--dose'),temp:g('--temp'),acc:g('--acc'),line:g('--line'),nat:g('--nat'),panel:g('--panel'),warn:g('--warn')};p.remove()}
 // on log axes only the round values get a line
-const round=(u,sp,i)=>{const s=u.scales[u.axes[i].scale];if(s.distr!==3)return sp;const few=s.max/s.min<30;return sp.map(v=>v==null?null:few?([1,2,5].includes(mant(v))?v:null):mant(v)===1?v:null)};
+const round=(u,sp,i)=>{const s=u.scales[u.axes[i].scale];if(s.distr!==3)return sp;const few=s.max/s.min<80;return sp.map(v=>v==null?null:few?([1,2,5].includes(mant(v))?v:null):mant(v)===1?v:null)};
 // ticks for a log axis that covers less than two decades
 function logTicks(lo,hi){const M=[[1],[1,2,5],[1,1.5,2,3,5,7],[1,1.2,1.5,2,2.5,3,4,5,6,8],[1,1.1,1.2,1.3,1.4,1.5,1.6,1.8,2,2.2,2.5,2.8,3,3.5,4,4.5,5,5.5,6,7,8,9]];let out=[];
   for(const m of M){out=[];for(let e=Math.floor(Math.log10(lo));e<=Math.log10(hi);e++)for(const x of m){const v=+(x*10**e).toPrecision(3);if(v>=lo&&v<=hi)out.push(v)}if(out.length>=5)break}return out}
@@ -11,7 +11,7 @@ const ax=()=>({stroke:C.mute,grid:{stroke:C.grid,width:1,filter:round},ticks:{st
 const charts={};
 const ro=new ResizeObserver(es=>{for(const e of es){const u=e.target._u;if(u&&e.target.clientWidth)u.setSize({width:e.target.clientWidth,height:e.target._h})}});
 // chart heights: [wide screen, phone]
-const HEIGHT={tl:[262,250],kc:[250,230],sc:[290,270],dc:[250,240],hc:[260,240],kh:[290,260],hyc:[230,220],simSpec:[260,230],simResp:[290,250],lbSpec:[250,230],lbScan:[250,230],lvT:[240,230],lvKH:[220,210],clChart:[250,230],geoT:[250,250],geoRefT:[170,170]};
+const HEIGHT={stM:[300,260],stR:[104,96],tl:[262,250],kc:[250,230],sc:[290,270],dc:[250,240],hc:[260,240],kh:[290,260],hyc:[230,220],simSpec:[260,230],simResp:[290,250],lbSpec:[250,230],lbScan:[250,230],lvT:[240,230],lvKH:[220,210],clChart:[250,230],geoT:[250,250],geoRefT:[170,170]};
 const TIMEAXIS=[[31536000,'{YYYY}',null,null,null,null,null,null,1],[2419200,'{MMM}','\n{YYYY}',null,null,null,null,null,1],[86400,'{D} {MMM}','\n{YYYY}',null,null,null,null,null,1],[3600,'{HH}:{mm}','\n{D} {MMM} {YYYY}',null,'\n{D} {MMM}',null,null,null,1],[60,'{HH}:{mm}','\n{D} {MMM} {YYYY}',null,'\n{D} {MMM}',null,null,null,1],[1,':{ss}','\n{D} {MMM} {HH}:{mm}',null,'\n{D} {MMM} {HH}:{mm}',null,'\n{HH}:{mm}',null,1],[0.001,':{ss}.{fff}','\n{D} {MMM} {HH}:{mm}',null,'\n{D} {MMM} {HH}:{mm}',null,'\n{HH}:{mm}',null,1]];
 const narrow=()=>matchMedia('(max-width:700px)').matches;
 // own tick positions for log axes: uPlot's can run into an endless loop when the axis starts between two decades
@@ -141,14 +141,18 @@ function drawScatter(bins){
     hooks:{draw:[u=>errBars(u,{x:pts.map(b=>b.d),y:pts.map(b=>b.c),x0:pts.map(b=>b.d-b.sd),x1:pts.map(b=>b.d+b.sd),y0:pts.map(b=>b.c-b.sc),y1:pts.map(b=>b.c+b.sc),col:C.cps,dot:2.8,width:1.2,cap:2})]},
     legend:{show:true},cursor:{drag:{x:false,y:false}}},data);
 }
+// number of bins from a slider; its value is shown beside it and remembered
+const binsOf=(id,def)=>+$(id).value||def;
+function initBins(){for(const [id,redraw] of [['hB',()=>D&&drawHist()],['khB',()=>D&&drawKHist()],['lvB',()=>drawLive(true)]]){const show=()=>{$(id+'V').textContent=$(id).value};if(store[id])$(id).value=store[id];show();$(id).addEventListener('input',()=>{store[id]=+$(id).value;save();show();redraw()})}
+  if(store.dcB)$('dcB').value=store.dcB;$('dcB').addEventListener('change',()=>{store.dcB=$('dcB').value;save();if(D)drawDaily()})}
 function drawDaily(){
-  const S=Array.from({length:24},()=>acc());
-  for(let i=lb(WIN[0]);i<D.n&&D.t[i]<WIN[1];i++){if(inEp[i])continue;add(S[new Date(D.t[i]*1000).getHours()],i)}
-  const F=S.map(fin);const x=F.map((_,h)=>h);
+  const per=60/(+$('dcB').value||60),S=Array.from({length:24*per},()=>acc());
+  for(let i=lb(WIN[0]);i<D.n&&D.t[i]<WIN[1];i++){if(inEp[i])continue;const h=new Date(D.t[i]*1000);add(S[h.getHours()*per+Math.floor(h.getMinutes()*per/60)],i)}
+  const F=S.map(fin);const x=F.map((_,h)=>h/per);
   if(!F.some(Boolean)){if(charts.dc){charts.dc.destroy();delete charts.dc}$('dc').innerHTML='<div class="empty">The whole window lies inside episodes. Choose a longer window to see the daily cycle.</div>';return}
   const G=F.filter(Boolean),pk=(v,e)=>[F.map(s=>s?s[v]:null),F.map(s=>s?s[v]-s[e]:null),F.map(s=>s?s[v]+s[e]:null)],[yc,c0,c1]=pk('c','sc'),[yd,d0,d1]=pk('d','sd'),ex=(v,e)=>[Math.min(...G.map(s=>s[v]-s[e])),Math.max(...G.map(s=>s[v]+s[e]))];
   mount('dc',{height:300,scales:{x:{time:false,range:[-0.5,23.5]},c:laneScale(0,2,false,ex('c','sc')),d:laneScale(1,2,false,ex('d','sd'))},
-    series:[{value:(u,v)=>v==null?'–':v+':00'},{label:'Count rate',scale:'c',stroke:alpha(C.cps,0.45),width:1.4,points:{show:false},value:(u,v,s,i)=>v==null?'–':`${fmt(v,4)} ± ${fmt(F[i].sc,2)} cps`},{label:'Dose rate',scale:'d',stroke:alpha(C.dose,0.45),width:1.4,points:{show:false},value:(u,v,s,i)=>v==null?'–':`${fmt(v,3)} ± ${fmt(F[i].sd,2)} µSv/h`}],
+    series:[{value:(u,v)=>v==null?'–':`${Math.floor(v)}:${pad(Math.round(v%1*60))}`},{label:'Count rate',scale:'c',stroke:alpha(C.cps,0.45),width:1.4,points:{show:false},value:(u,v,s,i)=>v==null?'–':`${fmt(v,4)} ± ${fmt(F[i].sc,2)} cps`},{label:'Dose rate',scale:'d',stroke:alpha(C.dose,0.45),width:1.4,points:{show:false},value:(u,v,s,i)=>v==null?'–':`${fmt(v,3)} ± ${fmt(F[i].sd,2)} µSv/h`}],
     axes:[{...ax(),values:(u,v)=>v.map(a=>a+'h'),incrs:[1,2,3,6]},laneAxis('c',false,{size:0}),laneAxis('d',false,{size:52})],
     hooks:{draw:[u=>{errBars(u,{x,y:yc,y0:c0,y1:c1,scale:'c',col:C.cps,dot:2.2});errBars(u,{x,y:yd,y0:d0,y1:d1,scale:'d',col:C.dose,dot:2.2})},laneNames([['c','Count rate, cps',C.cps],['d','Dose rate, µSv/h',C.dose]])]},
     cursor:{drag:{x:false,y:false}}},[x,yc,yd]);
@@ -173,7 +177,7 @@ function drawHist(){
   if(!ix.length){if(charts.hc){charts.hc.destroy();delete charts.hc}$('hc').innerHTML='<div class="empty">No readings in the window.</div>';$('hNote').textContent='';return}
   let mn=Infinity,mx=-Infinity;for(const i of ix){const v=Math.log10(src[i]);if(v<mn)mn=v;if(v>mx)mx=v}
   if(mx-mn<0.3){mn-=0.15;mx+=0.15}
-  const nb=50,bw=(mx-mn)/nb,h=new Array(nb).fill(0),h2=new Array(nb).fill(0),mem=Array.from({length:nb},()=>[]);
+  const nb=binsOf('hB',50),bw=(mx-mn)/nb,h=new Array(nb).fill(0),h2=new Array(nb).fill(0),mem=Array.from({length:nb},()=>[]);
   for(const i of ix){let b=Math.floor((Math.log10(src[i])-mn)/bw);if(b>=nb)b=nb-1;h[b]+=D.w[i]/3600;h2[b]+=(D.w[i]/3600)**2;mem[b].push(i)}
   const x=h.map((_,b)=>mn+(b+0.5)*bw),y=ly===3?h.map(v=>v>0?v:null):h,er=h.map((v,b)=>weightErr(v,h2[b])),y0=er.map(e=>e[0]),y1=er.map(e=>e[1]);
   const lab=v=>fmt(10**v,2);

@@ -1,10 +1,10 @@
 /* ---------- orchestration ---------- */
 const HIST=[];
 function setWin(a,b){WIN=[Math.max(a,D.t[0]),Math.min(b,D.t[D.n-1]+1)];$('w0').value=toLocalInput(WIN[0]);$('w1').value=toLocalInput(WIN[1])}
-function refreshAnalysis(){if(!D)return;AUTOBG=autoBg();renderResult();renderSimTable();drawHyp();renderEpisodes();renderSegments();const b=computeBins(BG);drawK(b);drawScatter(b);drawDaily();drawHist();drawKHist();charts.tl&&charts.tl.redraw(false,false)}
+function refreshAnalysis(){if(!D)return;AUTOBG=autoBg();renderResult();renderSimTable();drawHyp();renderEpisodes();renderSegments();const b=computeBins(BG);drawK(b);drawScatter(b);drawDaily();drawHist();drawKHist();drawStats();charts.tl&&charts.tl.redraw(false,false)}
 function refreshAll(){if(!D){colors();drawSimCharts();return}colors();drawSimCharts();findEpisodes();findSegments();renderPlaces();drawTimeline();refreshAnalysis()}
 function loadParts(parts,label){
-  build(parts);tlRange=null;showLog(true);HIST.length=0;$('back').hidden=true;
+  build(parts);tlRange=null;showLog(true);STRANGE={h:null,t:null};store.stPl='';HIST.length=0;$('back').hidden=true;
   setWin(D.t[0],D.t[D.n-1]+1);
   if(!$('b0').value){$('b0').value=toLocalInput(D.t[0]);$('b1').value=toLocalInput(D.t[D.n-1]+1)}
   $('src').textContent=`${label}: ${D.n.toLocaleString('en')} rate records, ${fmtT(D.t[0])} – ${fmtT(D.t[D.n-1])} ${new Date(D.t[D.n-1]*1000).getFullYear()}, ${EV.length} events.${D.one?` ${D.one} records hold only a count rate or only a dose rate; they are left out of the averages, their peaks are in the alarm events.`:''}`;$('src').title=$('src').textContent;

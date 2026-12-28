@@ -55,7 +55,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
     <div class="kscale" id="kScale" style="margin-top:10px"></div>
    </div>
    <div id="parts">
-    <nav class="subs" aria-label="Parts of the analysis"><a href="#analysis/events">Episodes and places</a><a href="#analysis/test">Source test</a><a href="#analysis/trends">Over time</a><a href="#analysis/distributions">Distributions</a><a href="#analysis/energy">Energy model</a><a href="#analysis/guide">k guide</a></nav>
+    <nav class="subs" aria-label="Parts of the analysis"><a href="#analysis/events">Episodes and places</a><a href="#analysis/test">Source test</a><a href="#analysis/trends">Over time</a><a href="#analysis/distributions">Distributions</a><a href="#analysis/fits">Statistics and fits</a><a href="#analysis/energy">Energy model</a><a href="#analysis/guide">k guide</a></nav>
     <p class="panel mute nolog" id="needNote">These parts need a log. <button id="exLog2" type="button">Try an example log</button></p>
 
     <div data-pane="events" class="stackp needslog">
@@ -104,28 +104,56 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 
     <div data-pane="trends" class="stackp needslog" hidden>
      <div class="panel"><div class="head"><h2>k over time</h2>
-       <label>Bin <select id="bin"><option value="3600">1 hour</option><option value="10800">3 hours</option><option value="21600">6 hours</option><option value="86400" selected>1 day</option><option value="604800">1 week</option></select></label>
+       <label>Bin <select id="bin"><option value="300">5 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option><option value="10800">3 hours</option><option value="21600">6 hours</option><option value="86400" selected>1 day</option><option value="604800">1 week</option></select></label>
        <label>Show <select id="kMode"><option value="k">k (cps per µSv/h)</option><option value="E">≈ energy (keV)</option></select></label>
        <label>Values <select id="kNet"><option value="raw">Raw</option><option value="net">Net of background</option></select></label>
        <button id="saveBins">Save table</button><button id="copyBins">Copy table</button></div>
       <div id="kc" class="ch"></div><p class="note">Each point is one bin of the analysis window, with one standard error. Dashed lines are your calibration points. <span id="copyMsg" role="status"></span></p></div>
-     <div class="panel"><div class="head"><h2>Daily cycle</h2></div><div id="dc" class="ch"></div><p class="note">Mean by hour of day across the analysis window, episodes left out, with one standard error. Radon often peaks in the early morning.</p></div>
+     <div class="panel"><div class="head"><h2>Daily cycle</h2><label>Bin <select id="dcB"><option value="15">15 min</option><option value="30">30 min</option><option value="60" selected>1 hour</option></select></label></div><div id="dc" class="ch"></div><p class="note">Mean by hour of day across the analysis window, episodes left out, with one standard error. Radon often peaks in the early morning.</p></div>
     </div>
 
     <div data-pane="distributions" class="stackp needslog" hidden>
      <div class="panel"><div class="head"><h2>k distribution</h2>
-       <label>Interval <select id="khInt"><option value="300">5 min</option><option value="900" selected>15 min</option><option value="3600">1 hour</option><option value="21600">6 hours</option></select></label>
+       <label>Interval <select id="khInt"><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="900" selected>15 min</option><option value="3600">1 hour</option><option value="21600">6 hours</option></select></label>
        <label>Axis <select id="khAx"><option value="k">k</option><option value="E">≈ energy</option></select></label>
        <label>Values <select id="khNet"><option value="raw">Raw</option><option value="net">Net</option></select></label>
+       <label>Bins <input id="khB" type="range" min="10" max="200" step="5" value="50" style="width:90px"><b id="khBV" style="min-width:1.8em"></b></label>
        <label>Scale <select id="khY"><option value="3" selected>Log</option><option value="1">Linear</option></select></label>
        <label>Compare with <select id="cmpSel" style="max-width:210px"><option value="">None</option></select></label>
        <details class="help"><summary>About</summary><div><p>The analysis window is cut into short intervals and each gets its own k. Bars show how much time fell at each k, with the 68 % interval from the number of intervals in the bar (±√n for more than a few); the line is what pure counting noise would give if k never changed. “Compare with” draws a simulated field over it, also in the chart of count rate against dose rate. Select a bar to list its intervals.</p></div></details></div>
       <div id="kh" class="ch"></div><p class="note" id="khNote"></p><div class="cols2"><div id="khList" class="binlist"></div><div id="khOut" class="binlist"></div></div></div>
      <div class="cols2">
-      <div class="panel"><div class="head"><h2>Rate histogram</h2><label>Quantity <select id="hQ"><option value="c">Count rate</option><option value="d">Dose rate</option></select></label><label>Scale <select id="hY"><option value="3" selected>Log</option><option value="1">Linear</option></select></label></div>
+      <div class="panel"><div class="head"><h2>Rate histogram</h2><label>Quantity <select id="hQ"><option value="c">Count rate</option><option value="d">Dose rate</option></select></label><label>Bins <input id="hB" type="range" min="10" max="200" step="5" value="50" style="width:80px"><b id="hBV" style="min-width:1.8em"></b></label><label>Scale <select id="hY"><option value="3" selected>Log</option><option value="1">Linear</option></select></label></div>
        <div id="hc" class="ch"></div><p class="note" id="hNote"></p><p class="note">Time spent at each rate in the analysis window. Error bars: 68 % interval from the number of records in the bar (±√n for more than a few). Select a bar to list when it happened.</p><div id="hList" class="binlist"></div></div>
       <div class="panel"><div class="head"><h2 style="line-height:30px">Count rate against dose rate</h2></div><div id="sc" class="ch"></div><p class="note">The same bins as “k over time”, raw, background included, with the standard error in both directions. A bin on a line has that line's average energy per count, not necessarily that isotope; bins above a line are softer. The field chosen under “Compare with” appears as a green line and point.</p></div>
      </div>
+    </div>
+
+    <div data-pane="fits" class="panel needslog" id="stats" hidden>
+     <div class="head"><h2>Statistics and fits</h2>
+      <span class="seg" id="stView" role="group" aria-label="What to look at"><button data-v="hist">Distribution</button><button data-v="time">Baseline over time</button><button data-v="noise">Noise and interval length</button></span>
+      <details class="help"><summary>About</summary><div>
+       <p>The analysis window is cut into intervals of equally many records. <b>Distribution</b> counts how often each value occurs and fits a function to it. <b>Baseline over time</b> fits a curve to the course of the values, and shows what sticks out of it. <b>Noise and interval length</b> shows how the scatter shrinks when you average longer.</p>
+       <p>Distributions are fitted by maximum likelihood with Poisson statistics in every bin, so empty and nearly empty bins count correctly. Baselines are fitted by least squares; for count rates the errors follow from the fitted rate, not from the reading, which would favour low readings.</p>
+       <p><b>p</b> is the chance that data which really follow the function deviate from it at least this much. Below about 0.01 the function does not describe the data. <b>ΔBIC</b> compares the functions with each other and charges every extra parameter; the lowest wins, 2 to 6 is a hint, above 10 is clear. A better score only means a better description, not that the cause is right.</p>
+       <p>Drag across the chart to fit only that part. Select a row in the table to change the function, or a bar to list its intervals.</p></div></details></div>
+     <div class="bar" style="margin-bottom:8px">
+      <label>Quantity <select id="stQ"><option value="c">Counts</option><option value="d">Dose rate</option><option value="k">k</option></select></label>
+      <label data-sv="hist time">Interval <select id="stInt"><option value="1">1 record</option><option value="120">2 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option><option value="7200">2 hours</option><option value="21600">6 hours</option><option value="86400">1 day</option></select></label>
+      <label data-sv="hist">Function <select id="stDm"></select></label><label data-sv="time" hidden>Function <select id="stTm"></select></label>
+      <label data-sv="hist time">Scale <select id="stLog"><option value="1">Linear</option><option value="3">Log</option></select></label>
+      <label title="The places found under Episodes and places">Place <select id="stPl"><option value="">All</option></select></label>
+      <label class="chk"><input id="stLeave" type="checkbox"> Leave out episodes</label>
+      <label class="chk" data-sv="time" hidden><input id="stAll" type="checkbox"> Full height</label>
+      <button id="stSave" class="push">Save as CSV</button></div>
+     <div class="bar" data-sv="hist" style="margin-bottom:8px"><label>Bins <input id="stB" type="range" min="4" max="150" step="1" aria-label="Number of bins"></label><span class="small mute" id="stBV" style="min-width:12em"></span><button id="stBA">Automatic</button>
+      <label>Fit from <input id="stFrom" type="number" step="any" style="width:84px" placeholder="lowest"></label><label>to <input id="stTo" type="number" step="any" style="width:84px" placeholder="highest"></label></div>
+     <div class="bar" data-sv="hist time" style="margin-bottom:8px"><span id="stOwn" class="bar" style="flex:1" hidden><label style="flex:2 1 260px">Formula in x <input id="stF" type="text" spellcheck="false" autocapitalize="off" style="flex:1"></label><label style="flex:1 1 180px">Start values <input id="stS" type="text" spellcheck="false" autocapitalize="off" placeholder="optional: a=1, c=0.5" style="flex:1"></label></span><span class="small mute" id="stRT"></span><button id="stClr">Fit everything</button></div>
+     <p class="small" id="stMsg" role="status" style="color:var(--warn);margin:0"></p>
+     <div class="stgrid"><div><div id="stM" class="ch"></div><div id="stR"></div><p class="note" id="stInfo"></p></div>
+      <div><p class="small" id="stTxt"></p><table><tbody id="stPar"></tbody></table>
+       <div data-sv="hist time"><h3 style="margin:14px 0 4px">Functions compared</h3><table><thead><tr><th>Function</th><th title="Number of parameters">Par.</th><th>χ² / ndf</th><th>p</th><th>ΔBIC</th></tr></thead><tbody id="stCmp"></tbody></table></div></div></div>
+     <div id="stList" class="binlist"></div>
     </div>
 
     <div data-pane="energy" class="panel" id="cal" hidden>
@@ -209,7 +237,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
    </div>
   </div>
   <div class="stackp">
-   <div class="panel"><div class="kscale" id="lvScale"></div><h2 style="margin:10px 0 4px">k of each block</h2><div id="lvKH" class="ch"></div><p class="note" id="lvKHn"></p></div>
+   <div class="panel"><div class="kscale" id="lvScale"></div><div class="head" style="margin:10px 0 4px"><h2>k of each block</h2><label>Bins per decade <input id="lvB" type="range" min="10" max="120" step="5" value="30" style="width:90px"><b id="lvBV" style="min-width:1.8em"></b></label></div><div id="lvKH" class="ch"></div><p class="note" id="lvKHn"></p></div>
    <div class="panel"><h2 style="margin-bottom:4px">Count and dose rate</h2><div id="lvT" class="ch"></div><p class="note">Pale: single readings. Points: averages of one block or longer, with their counting error.</p></div>
   </div>
  </div>
@@ -414,6 +442,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 <script src="js/compare.js" defer></script>
 <script src="js/sourcetest.js" defer></script>
 <script src="js/analysis.js" defer></script>
+<script src="js/statistics.js" defer></script>
 <script src="js/calsources.js" defer></script>
 <script src="js/protocol.js" defer></script>
 <script src="js/link.js" defer></script>

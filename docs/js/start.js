@@ -55,7 +55,7 @@ addEventListener('beforeunload',e=>{if(REC.on){persistRec();e.preventDefault();e
 
 /* ---------- start ---------- */
 if(narrow())$('kvd').open=false;
-initLab();fillCmp();initLive();initGeo();renderCal();calcs();colors();renderSimTable();drawSimCharts();drawCalChart();lookLabel();route();
+initLab();fillCmp();initLive();initGeo();initStats();initBins();renderCal();calcs();colors();renderSimTable();drawSimCharts();drawCalChart();lookLabel();route();
 // canvases draw with whatever font is there, so draw again once the page's own fonts have arrived
 Promise.all(['400 12px "Fira Sans Condensed"','500 12px "Fira Sans Condensed"','600 12px "Fira Sans Condensed"'].map(f=>document.fonts.load(f))).then(()=>reTheme()).catch(()=>{});
 if(location.hash==='#shared'){history.replaceState(null,'','#analysis');route();takeShared()}

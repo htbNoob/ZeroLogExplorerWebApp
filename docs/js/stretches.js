@@ -67,7 +67,7 @@ function drawKHist(){
   // full range: the rare intervals far from the peak are the interesting ones
   let lo=Math.max(Math.min(xs[0],xm-0.3)-0.02,-2),hi=Math.min(Math.max(xs[xs.length-1],xm+0.3)+0.02,4);
   if(cx!=null){lo=Math.max(Math.min(lo,cx-0.15),-2);hi=Math.min(Math.max(hi,cx+0.15),4)}
-  const nb=50,bw=(hi-lo)/nb,h=new Array(nb).fill(0),e=new Array(nb).fill(0),ce=new Array(nb).fill(0),h2=new Array(nb).fill(0),mem=Array.from({length:nb},()=>[]);let out=0;
+  const nb=binsOf('khB',50),bw=(hi-lo)/nb,h=new Array(nb).fill(0),e=new Array(nb).fill(0),ce=new Array(nb).fill(0),h2=new Array(nb).fill(0),mem=Array.from({length:nb},()=>[]);let out=0;
   for(const p of pts){const b=Math.floor((p.x-lo)/bw);if(b<0||b>=nb){out+=p.w;continue}h[b]+=p.w;h2[b]+=p.w*p.w;mem[b].push(p)}
   for(let b=0;b<nb;b++){const x=lo+(b+0.5)*bw;let v=0;let w=0;for(const p of pts){const g=p.w*bw/(p.sx*Math.sqrt(2*Math.PI));v+=g*Math.exp(-0.5*((x-xm)/p.sx)**2);if(cx!=null)w+=g*Math.exp(-0.5*((x-cx)/p.sx)**2)}e[b]=v;ce[b]=w}
   // energy axis: log E = (log k - a)/b, i.e. a mirrored, stretched copy of the k axis

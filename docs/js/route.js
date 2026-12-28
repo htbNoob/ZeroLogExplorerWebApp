@@ -1,5 +1,5 @@
 /* ---------- views: tabs in the bar, panes inside each tab, both in the address (#analysis/test) ---------- */
-const VIEWS={analysis:['events','test','trends','distributions','energy','guide'],live:['measure','calibrate','log'],geo:[],isotopes:['field','lines','series'],safety:['limits','formulas','calculators'],sim:['fields','lab','method']};
+const VIEWS={analysis:['events','test','trends','distributions','fits','energy','guide'],live:['measure','calibrate','log'],geo:[],isotopes:['field','lines','series'],safety:['limits','formulas','calculators'],sim:['fields','lab','method']};
 const PANE={};
 function route(){
   const [h,p]=location.hash.slice(1).split('/'),v=VIEWS[h]?h:'analysis',panes=VIEWS[v];
@@ -12,6 +12,7 @@ function route(){
   for(const id in charts){const el=$(id);if(el&&el.clientWidth)charts[id].setSize({width:el.clientWidth,height:el._h})}
   if(v==='geo'&&GEO)requestAnimationFrame(drawGeoSel);
   meters(v==='live'&&PANE.live==='measure');if(v==='live')requestAnimationFrame(()=>drawLive(true));
+  if(D&&STDIRTY&&statsVisible())runStats();
   drawScales()}
 addEventListener('hashchange',()=>{const v=document.body.dataset.view;route();if(document.body.dataset.view!==v)scrollTo(0,0)});
 function toTop(){scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}

@@ -44,7 +44,7 @@ function drawLiveK(){const rows=curRows(),B=+$('lvBlk').value;
   $('lvBgInfo').textContent=ph==='bg'?'Background phase: gross k, nothing subtracted.':bg?`Net of the ${bg.label}: ${fmt(bg.c,3)} cps, ${fmt(bg.d,3)} µSv/h.`:$('lvBg').value==='none'?'Gross k, nothing subtracted.':$('lvBg').value==='log'?'Load a log in the Analysis tab to use its background.':'No background phase recorded yet: press Background while the source is away.';
   const ks=[];if(all)for(const b of all.bl){if(b.T<0.6*B)continue;const c=b.C/b.T-(bg?bg.c:0),d=b.D/b.T-(bg?bg.d:0);if(c>0&&d>0)ks.push(c/d)}
   const el=$('lvKH');if(ks.length<3){if(charts.lvKH){charts.lvKH.destroy();delete charts.lvKH}el.innerHTML=`<p class="mute small">${ks.length} block${ks.length===1?'':'s'} of ${B} s so far; the distribution starts at 3.</p>`;$('lvKHn').textContent='';return}
-  const PER=30,lo=Math.floor(Math.log10(Math.min(...ks))*PER)/PER,hi=Math.ceil(Math.log10(Math.max(...ks))*PER+1e-9)/PER,nb=Math.max(1,Math.round((hi-lo)*PER));
+  const PER=binsOf('lvB',30),lo=Math.floor(Math.log10(Math.min(...ks))*PER)/PER,hi=Math.ceil(Math.log10(Math.max(...ks))*PER+1e-9)/PER,nb=Math.max(1,Math.round((hi-lo)*PER));
   const x=[],y=new Array(nb).fill(0);for(let i=0;i<nb;i++)x.push(10**(lo+(i+0.5)/PER));for(const k of ks)y[Math.min(nb-1,Math.floor((Math.log10(k)-lo)*PER))]++;
   const mk=[[k1&&k1.k,C.ink,'all']];const cs=CALCUR&&CALCUR.src;if(cs)mk.push([predK(cs.L,curP()),C.nat,'expected']);
   mount('lvKH',{height:230,scales:{x:{time:false,distr:3,log:10,range:[10**(lo-1/PER),10**(hi+1/PER)]},y:{range:(u,a,b)=>[0,poisHi(Math.max(1,b))*1.05]}},legend:{show:false},
