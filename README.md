@@ -33,6 +33,11 @@ Chrome, Edge and other Chromium browsers, on a computer or an Android phone, not
 official Radiacode app before connecting, and leave the page in front while recording, because browsers slow down
 hidden pages.
 
+Bluetooth is the easier way: switch it on in the Zero's settings and close the Radiacode app on the phone. USB on
+Windows needs the WinUSB driver (for example with [Zadig](https://zadig.akeo.ie)); without a driver the device does not
+even appear in the browser's list. USB on Linux needs a udev rule for the device. The Live tab shows the steps when no
+device is found.
+
 Chrome and Edge can install the page as an app (menu, "Install"). On Android, a CSV or track can then be shared
 straight from the Radiacode app to it.
 

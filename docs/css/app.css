@@ -267,3 +267,4 @@ body.drag::after{content:"Drop CSV exports or tracks to open them";position:fixe
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{.band,.subs,.bar button{display:none}}
+#lvHelp{margin-top:8px;max-width:88ch}#lvHelp li{margin:5px 0}#lvHelp code{overflow-wrap:anywhere}#lvHint button{margin-left:6px}
