@@ -87,6 +87,9 @@ Settings, Pages, "Deploy from a branch", branch `main`, folder `/docs`. There is
     docs/js/             plain scripts, loaded in order; data-*.js hold tables, montecarlo-worker.js the simulation
     docs/sw.js           offline copy and sharing (list new files here)
 
+After changing scripts or styles, raise the version tag (`?v=…`) in `docs/index.html`, and in `docs/js/lab.js` for the
+worker, so that browsers do not mix old and new files.
+
 To try it locally: `python3 -m http.server --directory docs` and open http://localhost:8000/.
 
 ## Credits

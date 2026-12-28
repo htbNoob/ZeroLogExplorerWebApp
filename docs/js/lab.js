@@ -1,6 +1,6 @@
 /* ---------- simulation lab: the Monte Carlo running in a Web Worker ---------- */
 let WK=null,WKID=0;const WKP={};
-function worker(){if(WK)return WK;try{WK=new Worker('js/montecarlo-worker.js');WK.postMessage({type:'init',xs:XS});
+function worker(){if(WK)return WK;try{WK=new Worker('js/montecarlo-worker.js?v=2026-12-28-3');WK.postMessage({type:'init',xs:XS});
   WK.onmessage=e=>{const m=e.data,h=WKP[m.id];if(!h)return;if(m.type==='progress')h.prog(m.done,m.total);else{delete WKP[m.id];h.res(m)}};
   WK.onerror=e=>{for(const k in WKP){WKP[k].rej(new Error(e.message||'worker error'));delete WKP[k]}};}catch(e){WK=null}return WK}
 function wcall(msg,prog){const w=worker();if(!w)return Promise.reject(new Error('Background workers are not available here.'));const id=++WKID;msg.id=id;return new Promise((res,rej)=>{WKP[id]={res,rej,prog:prog||(()=>{})};w.postMessage(msg)})}
