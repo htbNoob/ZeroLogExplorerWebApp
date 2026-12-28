@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zero log explorer</title>
+<meta name="description" content="Analyse CSV exports and tracks from a Radiacode Zero in the browser: count rate ÷ dose rate as a one-bin spectrum, live recording, calibration, simulations.">
+<meta name="theme-color" content="#15302a">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/FiraSansCondensed-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/uPlot.min.css">
+<link rel="stylesheet" href="css/app.css">
+<script>try{const t=JSON.parse(localStorage.getItem('zle.v1')||'{}').look;if(t)document.documentElement.dataset.theme=t}catch(e){}
+// table cells carry the name of their column, which phones show above the value
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+ <div class="name"><svg viewBox="-6 -6 12 12" aria-hidden="true"><circle r="6" fill="#f4c400"/><circle r="0.95" fill="#1a1a12"/><path fill="#1a1a12" d="M1.500 0L5.000 0A5 5 0 0 0 2.500 -4.330L0.750 -1.299A1.5 1.5 0 0 1 1.500 0ZM-0.750 -1.299L-2.500 -4.330A5 5 0 0 0 -5.000 0L-1.500 0A1.5 1.5 0 0 1 -0.750 -1.299ZM-0.750 1.299L-2.500 4.330A5 5 0 0 0 2.500 4.330L0.750 1.299A1.5 1.5 0 0 1 -0.750 1.299Z"/></svg><h1>Zero log explorer</h1></div>
+ <nav class="tabs" aria-label="Views"><a href="#analysis" data-v="analysis">Analysis</a><a href="#live" data-v="live">Live</a><a href="#geo" data-v="geo">Tracks</a><a href="#isotopes" data-v="isotopes">Isotopes</a><a href="#safety" data-v="safety">Reference</a><a href="#sim" data-v="sim">Simulations</a></nav>
+ <div class="act"><span class="btn file primary">Open log<input id="fileIn" type="file" accept=".csv,text/csv,text/plain,.zrctrk,.rctrk" multiple aria-label="Open CSV exports"></span><span class="btn file needslog">Add<input id="fileAdd" type="file" accept=".csv,text/csv,text/plain" multiple aria-label="Add CSV files to the loaded log" title="Merge another export into this log"></span><button id="look" type="button">Dark</button></div>
+</header>
+
+<main>
+<!-- ================= Analysis ================= -->
+<section id="v-analysis">
+ <div class="panel start nolog">
+  <div><h2>One ratio, read as a spectrum with a single bin</h2>
+   <p style="margin-top:12px">A Radiacode Zero reports a count rate and a dose rate, but no spectrum. Their ratio, k, still tells you something about the energy: the harder the radiation, the fewer counts each microsievert takes. Open a CSV export to see k for any stretch of time, with the background taken off.</p>
+   <div class="bar"><button id="exLog" class="primary" type="button">Try an example log</button><span class="mute small">or press “Open log” above, or drop files anywhere on the page</span></div></div>
+  <ul class="ways">
+   <li><b>Analysis</b> finds episodes, steady stretches and places in a log, tests which source fits, and draws k over time.</li>
+   <li><a href="#live">Live</a> reads the device over Bluetooth or USB in Chrome and Edge, records, and calibrates with known sources. A demo device is built in.</li>
+   <li><a href="#geo">Tracks</a> finds spots that stand out along recorded walks.</li>
+   <li>Files stay on your device. The page has no server and works offline after the first visit.</li>
+  </ul>
+  <div class="kscale" id="kScale0"></div>
+ </div>
+ <p id="src" class="needslog" role="status">No log loaded yet.</p>
+ <div class="work">
+  <div class="mainp">
+   <div class="panel needslog" id="top">
+    <div class="bar tlbar">
+     <label>Smoothing <select id="smooth"><option value="1">None</option><option value="5">5 records</option><option value="15" selected>15 records</option><option value="60">60 records</option></select></label>
+     <label>Scale <select id="tlLog"><option value="1">Linear</option><option value="3" selected>Log</option></select></label>
+     <label class="chk"><input id="showT" type="checkbox"> Temperature</label>
+     <button id="useWin" class="push" title="Make the visible range the analysis window">Analyse this range</button>
+     <button id="useBg" title="Use the visible range as the background to subtract">Use as background</button>
+     <button id="zoomAll">Show whole log</button>
+    </div>
+    <div id="tl"></div>
+    <p class="note">Drag across the chart to zoom. Shaded: episodes. Strip along the bottom: places. Short lines at the top: alarms.</p>
+    <div class="kscale" id="kScale" style="margin-top:10px"></div>
+   </div>
+   <div id="parts">
+    <nav class="subs" aria-label="Parts of the analysis"><a href="#analysis/events">Episodes and places</a><a href="#analysis/test">Source test</a><a href="#analysis/trends">Over time</a><a href="#analysis/distributions">Distributions</a><a href="#analysis/energy">Energy model</a><a href="#analysis/guide">k guide</a></nav>
+    <p class="panel mute nolog" id="needNote">These parts need a log. <button id="exLog2" type="button">Try an example log</button></p>
+
+    <div data-pane="events" class="stackp needslog">
+     <div class="panel" id="eps">
+      <div class="head"><h2>Episodes above background</h2>
+       <label>Threshold × median cps <input id="thr" type="number" min="1.1" step="0.1" value="2" style="width:62px"></label>
+       <label>Merge gaps under <input id="mrg" type="number" min="0" step="1" value="10" style="width:56px"> min</label>
+       <label>Smaller rises <select id="riseZ"><option value="4">from 4 σ (more false ones)</option><option value="5" selected>from 5 σ</option><option value="7">from 7 σ</option><option value="0">off</option></select></label>
+       <details class="help"><summary>About</summary><div><p>Select a row to zoom in and analyse it. Episodes lie above the threshold. Smaller rises are compared with the hour or more around them. They can also come from rain, airing a room or sitting next to a wall; only your notes tell which one was a sample.</p></div></details></div>
+      <div class="scroll tall"><table class="stack"><thead><tr><th>Start</th><th>Duration</th><th>Count rate</th><th>Mean µSv/h</th><th>k net</th><th>≈ energy</th><th>Hint</th></tr></thead><tbody id="epBody"></tbody></table></div>
+      <p class="note" id="epInfo"></p>
+     </div>
+     <div class="cols2" style="grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)" id="segpl">
+      <div class="panel" id="segs">
+       <div class="head"><h2>Steady stretches</h2>
+        <label>Sensitivity <select id="segSens"><option value="40">Low</option><option value="20" selected>Medium</option><option value="10">High</option></select></label>
+        <label>From <select id="segMin"><option value="300">5 min</option><option value="900" selected>15 min</option><option value="3600">1 hour</option></select></label>
+        <details class="help"><summary>About</summary><div><p>The log is cut wherever the count rate steps to a new level. Select a stretch to analyse it against what came before and after. k here is the raw k of the whole field.</p></div></details></div>
+       <div class="scroll tall"><table class="stack"><thead><tr><th>Start</th><th>Duration</th><th>Mean cps</th><th>µSv/h</th><th>k</th><th>≈ energy</th><th>Place</th></tr></thead><tbody id="segBody"></tbody></table></div>
+       <p class="note" id="segInfo"></p>
+      </div>
+      <div class="panel" id="places">
+       <div class="head"><h2>Places</h2><details class="help"><summary>About</summary><div><p>Steady stretches of 20 minutes or more, grouped when their count rate and k match. The letters match the coloured strip along the bottom of the timeline.</p></div></details></div>
+       <div class="scroll tall"><table class="stack"><thead><tr><th>Place</th><th>Visits</th><th>Time</th><th>cps</th><th>µSv/h</th><th>k</th></tr></thead><tbody id="plBody"></tbody></table></div>
+      </div>
+     </div>
+    </div>
+
+    <div data-pane="test" class="panel needslog" id="hyp" hidden>
+     <div class="head"><h2>Single line or natural mix?</h2>
+      <label>Interval <select id="hyInt"><option value="300">5 min</option><option value="900" selected>15 min</option><option value="3600">1 hour</option></select></label>
+      <label class="chk"><input id="hyBg" type="checkbox" checked> Include background</label>
+      <details class="help"><summary>How the test works</summary><div><p>Short intervals of the analysis window, plus the background, are fitted with a straight line of count rate against dose rate. Its slope is the k of whatever changes between them. Each candidate source is then scored by how well its k fits that slope.</p><p>The verdict compares the best non-natural entry of the database (or your own lines) with the best natural mix. k only measures the average energy per count, so two candidates with similar k can never be told apart by this device; the test can only rule out candidates whose k is far from the data. “Bare lines” mixes use only the primary gamma lines. Real fields from walls and soil are mostly scattered photons, which push k up to about 20; the simulated candidates include that scatter (see the <a href="#sim/fields">Simulations tab</a>).</p></div></details></div>
+     <div class="cols2">
+      <div><div class="verdict" id="hyV"></div><p id="hyHead" class="small"></p><p class="note" id="hyNote"></p></div>
+      <div id="hyc" class="ch"></div>
+     </div>
+     <div class="cols2" style="margin-top:14px;column-gap:28px">
+      <div><div class="head"><h3 style="margin-right:auto">Single sources</h3><label>Search <input id="hyQ" type="text" placeholder="e.g. Ir-192" style="width:104px"></label><label>Group <select id="hyCat"><option value="all">Common nuclides</option><option value="nat">Natural</option><option value="med">Medical</option><option value="cal">Check sources, industry</option><option value="fis">Fission, activation</option><option value="iaea">Every gamma emitter (IAEA)</option></select></label></div>
+       <div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>Group</th><th>k</th><th>Δχ²</th><th>Relative fit</th></tr></thead><tbody id="hyS"></tbody></table></div>
+       <div class="bar" style="margin-top:8px"><button id="hyAll" hidden>Show all</button><label class="chk"><input id="hyIaea" type="checkbox"> Also test all gamma emitters over 1 hour half-life (IAEA, about 1100)</label></div>
+       <label style="margin-top:6px;display:flex">Your own lines, keV:yield % <input id="hyOwn" type="text" placeholder="e.g. 609, 1120:15" style="flex:1"></label></div>
+      <div><div class="head"><h3 style="line-height:30px">Natural mixes</h3></div><div class="scroll"><table class="stack"><thead><tr><th>Candidate</th><th>k</th><th>Δχ²</th><th>Relative fit</th></tr></thead><tbody id="hyN"></tbody></table></div></div>
+     </div>
+    </div>
+
+    <div data-pane="trends" class="stackp needslog" hidden>
+     <div class="panel"><div class="head"><h2>k over time</h2>
+       <label>Bin <select id="bin"><option value="3600">1 hour</option><option value="10800">3 hours</option><option value="21600">6 hours</option><option value="86400" selected>1 day</option><option value="604800">1 week</option></select></label>
+       <label>Show <select id="kMode"><option value="k">k (cps per µSv/h)</option><option value="E">≈ energy (keV)</option></select></label>
+       <label>Values <select id="kNet"><option value="raw">Raw</option><option value="net">Net of background</option></select></label>
+       <button id="saveBins">Save table</button><button id="copyBins">Copy table</button></div>
+      <div id="kc" class="ch"></div><p class="note">Each point is one bin of the analysis window, with ±1σ whiskers. Dashed lines are your calibration points. <span id="copyMsg" role="status"></span></p></div>
+     <div class="panel"><div class="head"><h2>Daily cycle</h2></div><div id="dc" class="ch"></div><p class="note">Mean by hour of day across the analysis window, episodes left out. Radon often peaks in the early morning.</p></div>
+    </div>
+
+    <div data-pane="distributions" class="stackp needslog" hidden>
+     <div class="panel"><div class="head"><h2>k distribution</h2>
+       <label>Interval <select id="khInt"><option value="300">5 min</option><option value="900" selected>15 min</option><option value="3600">1 hour</option><option value="21600">6 hours</option></select></label>
+       <label>Axis <select id="khAx"><option value="k">k</option><option value="E">≈ energy</option></select></label>
+       <label>Values <select id="khNet"><option value="raw">Raw</option><option value="net">Net</option></select></label>
+       <label>Scale <select id="khY"><option value="3" selected>Log</option><option value="1">Linear</option></select></label>
+       <label>Compare with <select id="cmpSel" style="max-width:210px"><option value="">None</option></select></label>
+       <details class="help"><summary>About</summary><div><p>The analysis window is cut into short intervals and each gets its own k. Bars show how much time fell at each k; the line is what pure counting noise would give if k never changed. “Compare with” draws a simulated field over it, also in the chart of count rate against dose rate. Select a bar to list its intervals.</p></div></details></div>
+      <div id="kh" class="ch"></div><p class="note" id="khNote"></p><div class="cols2"><div id="khList" class="binlist"></div><div id="khOut" class="binlist"></div></div></div>
+     <div class="cols2">
+      <div class="panel"><div class="head"><h2>Rate histogram</h2><label>Quantity <select id="hQ"><option value="c">Count rate</option><option value="d">Dose rate</option></select></label><label>Scale <select id="hY"><option value="3" selected>Log</option><option value="1">Linear</option></select></label></div>
+       <div id="hc" class="ch"></div><p class="note" id="hNote"></p><p class="note">Time spent at each rate in the analysis window. Select a bar to list when it happened.</p><div id="hList" class="binlist"></div></div>
+      <div class="panel"><div class="head"><h2 style="line-height:30px">Count rate against dose rate</h2></div><div id="sc" class="ch"></div><p class="note">The same bins as “k over time”, raw, background included. A bin on a line has that line's average energy per count, not necessarily that isotope; bins above a line are softer. The field chosen under “Compare with” appears as a green line and point.</p></div>
+     </div>
+    </div>
+
+    <div data-pane="energy" class="panel" id="cal" hidden>
+     <div class="cols2" style="column-gap:32px">
+      <div><div class="head"><h2>Energy calibration</h2></div>
+       <p class="small">k is turned into an equivalent photon energy with one of these models: a Monte Carlo simulation of the Zero's 14 mm plastic detector (anchored to the spec points), a power law through the points below, a response curve you import, or your own calibration from the <a href="#live/calibrate">Live tab</a>.</p>
+       <div class="bar"><label>Energy model <select id="calModel"><option value="sim">Simulated detector response</option><option value="pl">Power law through the points below</option><option value="imp">Imported response curve</option><option value="fit" disabled>Your calibration (Live tab, none yet)</option></select></label>
+        <button id="calReset" type="button">Back to the simulated model</button><span class="btn file">Import curve (CSV)<input id="calImp" type="file" accept=".csv,text/csv,text/plain" aria-label="Import a response curve"></span></div>
+       <p class="note" id="impInfo"></p><p class="small" id="calFit" style="margin:8px 0"></p>
+       <div class="scroll"><table><thead><tr><th>Source</th><th style="width:7.5em">Energy (keV)</th><th style="width:6.5em">k</th><th style="width:2.5em"></th></tr></thead><tbody id="calBody"></tbody></table></div>
+       <div class="bar" style="margin-top:8px"><button id="calAdd">Add row</button><button id="calWin" class="needslog">Add analysis window as point</button><button id="calPtsReset" type="button">Reset the points</button></div></div>
+      <div><h2 style="margin-bottom:8px">Reading k</h2>
+       <ul class="small tight">
+        <li><b>Lower k = more energy per count.</b> 16 behaves like Cs-137 (662 keV), 8 like Co-60 (1.25 MeV).</li>
+        <li><b>Mixed fields average.</b> k is a count-weighted mean, so a hard and a soft line can look like one in between. Pair it with absorber tests.</li>
+        <li><b>Below 100 keV the dose is not calibrated,</b> so a very high k only says “soft”.</li>
+        <li><b>Very low k (around 1)</b> is beyond any gamma line: charged particles such as cosmic muons, as on a flight.</li>
+        <li><b>Background is itself a mix</b> of scattered gamma and a cosmic part, so it rarely matches a single line.</li>
+        <li><b>Use long windows.</b> Each record's dose rate is very noisy; uncertainty shrinks with the square root of the time.</li>
+       </ul></div>
+     </div>
+    </div>
+
+    <div data-pane="guide" class="panel" id="guide" hidden>
+     <div class="head"><h2>k guide</h2><p class="note" style="margin:0">Follows the energy model, so it changes with your calibration.</p></div>
+     <div class="conv">
+      <div><label>k (cps per µSv/h) <input id="cvK" type="number" min="0" step="any" value="13" style="width:90px"></label><output id="cvE" for="cvK"></output><p class="note" id="cvEn"></p></div>
+      <div><label>Photon energy (keV) <input id="cvEi" type="number" min="1" step="any" value="1461" style="width:90px"></label><output id="cvKo" for="cvEi"></output><p class="note" id="cvKn"></p></div>
+     </div>
+     <p class="note" id="cvF"></p>
+     <div class="cols2" style="margin-top:14px;column-gap:32px">
+      <div><h3>What a k value usually means</h3><div class="scroll"><table class="stack"><thead><tr><th>k</th><th>≈ energy</th><th>Field</th><th>Typical causes</th></tr></thead><tbody id="gRanges"></tbody></table></div></div>
+      <div><h3>Sources and the k of their main gamma lines</h3><div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>Main lines</th><th>k of those lines</th><th>What to expect</th></tr></thead><tbody id="gSrc"></tbody></table></div>
+       <p class="note">A source with several lines gives a k somewhere inside its range: each line pulls in proportion to the dose it delivers. Scattering, shielding and betas shift it too, so treat these as orientation, not predictions.</p></div>
+     </div>
+    </div>
+   </div>
+  </div>
+
+  <aside class="side needslog" id="res">
+   <div class="panel"><div class="readout"><h2>k in the analysis window</h2><div class="big" id="kBig">–</div><div id="kE"></div><div id="kSub">net of background, cps per µSv/h</div></div>
+    <div class="hint" id="hint" hidden></div>
+    <details id="kvd" open><summary>Details</summary><dl class="kv" id="kv"></dl></details></div>
+   <div class="panel" id="winp"><div class="head"><h2>Window</h2><button id="back" hidden>Previous window</button></div>
+    <div class="grid2"><label for="w0">from</label><input id="w0" type="datetime-local" step="60"><label for="w1">to</label><input id="w1" type="datetime-local" step="60"></div>
+    <div class="bar" style="margin-top:7px"><button data-p="all">Whole log</button><button data-p="7">7 days</button><button data-p="1">24 h</button></div></div>
+   <div class="panel" id="bgp"><h2 style="margin-bottom:8px"><label for="bgMode" style="font:inherit;color:inherit">Background to subtract</label></h2>
+    <select id="bgMode" style="width:100%"><option value="near" selected>Before and after the window</option><option value="auto">Everything outside episodes</option><option value="custom">Custom range</option><option value="none">None (raw k)</option></select>
+    <div id="bgCustom" class="grid2" style="margin-top:7px" hidden><label for="b0">from</label><input id="b0" type="datetime-local" step="60"><label for="b1">to</label><input id="b1" type="datetime-local" step="60"></div>
+    <label class="chk" style="margin-top:7px" title="Normal-noise model; it overcorrects where many readings are zero"><input id="corr" type="checkbox"> Correct for dose readings at zero (experimental)</label></div>
+  </aside>
+ </div>
+</section>
+
+<!-- ================= Live ================= -->
+<section id="v-live" hidden>
+ <div class="panel" style="margin-bottom:12px">
+  <div class="bar">
+   <button id="lvScan">Connect by Bluetooth</button><button id="lvUsb">Connect by USB</button><button id="lvDemo">Demo device</button><button id="lvDisc" hidden>Disconnect</button>
+   <span id="lvStat" class="stat" data-s="idle" role="status">Not connected</span><span id="lvMeta" class="small mute"></span>
+   <span id="lvDemoCtl" hidden><label title="Its detector differs slightly from the default model, so a calibration has something to find">Demo field <select id="lvDemoSrc"></select></label></span>
+  </div>
+  <p id="lvHint" class="small"></p>
+  <div class="bar" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+   <button id="lvRec" class="primary">Start</button>
+   <span class="bar" style="gap:7px"><span class="small mute">Phase</span><span class="seg" id="lvPh" role="group" aria-label="Phase"><button data-ph="">None</button><button data-ph="bg">Background</button><button data-ph="src">Source</button></span></span>
+   <label>Blocks <select id="lvBlk"><option value="5">5 s</option><option value="10" selected>10 s</option><option value="30">30 s</option><option value="60">60 s</option></select></label>
+   <label>Subtract <select id="lvBg"><option value="rec">Background phase</option><option value="log">Background of the loaded log</option><option value="none">Nothing</option></select></label>
+   <span id="lvRecInfo"></span>
+   <span class="bar push" style="gap:6px"><button id="lvRestore" hidden></button><button id="lvCsv" disabled>Save CSV</button><button id="lvPng" disabled>Save picture</button><button id="lvToAn" disabled>Open in Analysis</button></span>
+  </div>
+ </div>
+ <nav class="subs" aria-label="Parts of the live view"><a href="#live/measure">Measure</a><a href="#live/calibrate">Calibrate</a><a href="#live/log">Connection</a></nav>
+ <div data-pane="measure" class="livegrid">
+  <div class="stackp">
+   <div class="panel"><div class="kboxes"><div class="kbox" id="lvK1"><b>–</b></div><div class="kbox" id="lvK2"><b>–</b></div></div><p class="note" id="lvBgInfo"></p></div>
+   <div class="panel meters">
+    <figure><canvas id="mtC" role="img" aria-label="Count rate meter"></canvas><figcaption><span class="lcd" id="lcdC">–</span></figcaption></figure>
+    <figure><canvas id="mtD" role="img" aria-label="Dose rate meter"></canvas><figcaption><span class="lcd" id="lcdD">–</span></figcaption></figure>
+    <div class="bar" style="grid-column:1/-1"><label>Meter range <select id="mtRange"><option value="auto">Auto</option><option value="log">Logarithmic</option><option value="0">0.5 cps, 0.05 µSv/h</option><option value="1">5 cps, 0.5 µSv/h</option><option value="2">50 cps, 5 µSv/h</option><option value="3">500 cps, 50 µSv/h</option><option value="4">5000 cps, 500 µSv/h</option></select></label><button id="lvClick" aria-pressed="false">Clicks</button><span class="note" style="margin:0">The needles follow the device's smoothed values; the clicks are played at that rate.</span></div>
+   </div>
+  </div>
+  <div class="stackp">
+   <div class="panel"><div class="kscale" id="lvScale"></div><h2 style="margin:10px 0 4px">k of each block</h2><div id="lvKH" class="ch"></div><p class="note" id="lvKHn"></p></div>
+   <div class="panel"><h2 style="margin-bottom:4px">Count and dose rate</h2><div id="lvT" class="ch"></div></div>
+  </div>
+ </div>
+ <div data-pane="calibrate" id="calib" hidden>
+  <p class="lead small">Measure sources whose lines are known, and the detector model is fitted to them: the pulse threshold, which matters most for soft lines, a tilt with energy, and the overall scale. The k histogram can't show a Compton edge, because the Zero reports no pulse heights; what calibrates is the source's net k against the k its full line list should give.</p>
+  <div class="steps">
+   <div class="panel"><h2>1. Choose the source</h2>
+    <label class="up" style="margin-top:8px">Preset or any nuclide (IAEA database)<input id="clSrc" type="text" list="iaeaList" placeholder="e.g. KCl, Am-241, Ba-133"></label>
+    <div id="clPre"></div><p class="small" id="clSrcInfo"></p></div>
+   <div class="panel"><h2>2. Measure it</h2>
+    <ul class="small tight" style="margin-top:8px"><li>Source well away (3 m or another room): press <b>Background</b> above, at least 10 minutes.</li><li>Source in front of the display side, same spot every time, a few cm away: press <b>Source</b>.</li><li>Betas spoil k: put 4 mm of plastic or aluminium between source and Zero for thorium, uranium and potassium.</li><li>When it says “Precise enough”, save the point.</li></ul>
+    <div class="now" id="clNow">Not measured yet.</div>
+    <button id="clSave" disabled>Save calibration point</button>
+    <details style="margin-top:10px"><summary>Enter a point by hand</summary><div class="bar" style="margin-top:8px"><label>Net k <input id="clHk" type="number" min="0" step="any" style="width:76px"></label><label>± <input id="clHs" type="number" min="0" step="any" style="width:76px" aria-label="Uncertainty of k"></label><button id="clHand">Add</button></div><p class="note">For example from a background and a source window in the Analysis tab.</p></details></div>
+   <div class="panel"><h2 style="margin-bottom:8px">3. Fit</h2>
+    <div class="scroll"><table class="stack"><thead><tr><th>Source</th><th>Measured k</th><th>Default model</th><th>Fitted</th><th>Off by</th><th></th></tr></thead><tbody id="clBody"></tbody></table></div>
+    <div class="bar" style="margin-top:8px"><button id="clFit" disabled>Fit and use</button><button id="clUse" hidden>Use saved calibration</button><button id="clReset">Back to the default model</button></div>
+    <p class="small" id="clState" style="margin:10px 0 6px"></p><p class="small" id="clRes"></p><div id="clChart" class="ch"></div>
+    <p class="note">With one source only the scale is fitted; the threshold and tilt stay near the default (they have priors of 20 ± 10 keV and 0.09 ± 0.15). Every fit is stored in this browser and used for all k → energy conversions until you reset it.</p></div>
+  </div>
+ </div>
+ <div data-pane="log" class="panel" hidden>
+  <div class="head"><h2>Connection log</h2><button id="lvLogCopy">Copy log</button></div>
+  <pre id="lvLog"></pre>
+  <div class="cols2" style="column-gap:32px"><div><h3>What you need</h3><p class="small">Chrome, Edge or another Chromium browser on a computer or an Android phone. Safari and Firefox do not let web pages use Bluetooth or USB. Close the official Radiacode app first, because the device talks to one app at a time. While recording, the page keeps the screen on; leave it in front, because browsers slow down hidden pages.</p></div>
+   <div><h3>If it does not connect</h3><p class="small">The data protocol is the one the open-source community decoded for the RadiaCode-10x. Radiacode has not published the Zero's, so the first connection is a test: if it fails, this log shows what the device offers. The demo device speaks the same protocol, so it shows whether everything else works.</p></div></div>
+ </div>
+ <datalist id="iaeaList"></datalist>
+</section>
+
+<!-- ================= Tracks ================= -->
+<section id="v-geo" hidden>
+ <div class="panel" style="margin-bottom:12px">
+  <div class="bar"><span class="btn file">Open track<input id="geoFile" type="file" accept=".zrctrk,.rctrk,.zip,.txt" multiple aria-label="Open Radiacode track files"></span><button id="exTrack" type="button">Try an example track</button>
+   <label>Reference: hours before <b id="geoWV" style="min-width:1.6em"></b><input id="geoW" type="range" min="0.5" max="4" step="0.5" value="2.5"></label>
+   <label>Threshold, σ <b id="geoZV" style="min-width:1.6em"></b><input id="geoZ" type="range" min="3" max="8" step="0.5" value="4"></label>
+   <label>Dose column <select id="geoU"><option value="uR">µR/h (Radiacode tracks)</option><option value="nSv">nSv/h</option><option value="uSv">µSv/h</option></select></label>
+   <details class="help push"><summary>How to read this</summary><div>
+    <p>Open a track the Radiacode app recorded (.zrctrk, or the .rctrk inside it). Every reading is compared with the median of the hours before it; readings that stand out are listed as candidate spots, with the place, links to the map and a check against other times you passed the same place.</p>
+    <p>σ is measured on your own track: the typical scatter of the count rate around its reference, which includes the device's smoothing. A run of readings at least the threshold above the reference counts as a candidate; at 4 σ, chance alone gives roughly one false candidate per 10,000 independent readings.</p>
+    <p>The device smooths its readings, so while walking the peak arrives after the spot. The map point is where the reading climbed fastest, which is when the detector was closest. Standing still, it is the average position.</p>
+    <p>“Seen again” means readings within the GPS radius at other times were also high: a fixed source in that place. “Not seen again” points to something temporary (rain, an object you carried, a passing vehicle) or a GPS error.</p>
+    <p>k needs a clear rise in the dose reading too; then it says roughly which energy dominated (see the <a href="#analysis/guide">k guide</a>).</p>
+    <p>“Official station” compares with the nearest station of the German federal network (BfS, about 1,700 stations; Germany only). The page downloads the whole station list and picks the nearest one itself, so your position is not sent; only the station and the time go to the server. The IAEA's worldwide map (IRMIS) is open only to national authorities. Elsewhere in Europe the EU's EURDEP map (about 5,500 official stations) shows the last 35 days, but offers no open interface; Safecast's crowd-sourced map is linked for each spot.</p></div></details>
+  </div>
+  <p id="geoSt" class="small" style="margin:8px 0 0">No track loaded. The file stays on this device.</p>
+ </div>
+ <div id="geoOut" hidden class="stackp">
+  <div class="geogrid">
+   <div class="panel"><div class="head"><h2 id="geoSelT">Session</h2><button id="geoSesRef" title="Compare this session with the nearest station of the German federal network">Compare with official station</button></div>
+    <canvas id="geoMap" role="img" aria-label="Track map coloured by count rate"></canvas><p class="note" id="geoTip">Select a point on the map for its reading.</p></div>
+   <div class="stackp">
+    <div class="panel"><h2 style="margin-bottom:6px">Along the way</h2><div id="geoT" class="ch"></div><p class="note">Shaded: candidate spots. Dashed: the reference and the threshold.</p></div>
+    <div class="panel"><h2 style="margin-bottom:6px">Sessions</h2><div class="scroll" style="max-height:220px"><table class="stack"><thead><tr><th>Start</th><th>Count rate</th><th>Dose rate</th><th>k</th><th>Spots</th><th>Place</th></tr></thead><tbody id="geoSes"></tbody></table></div></div>
+   </div>
+  </div>
+  <div class="panel"><div class="head"><h2>Candidate spots</h2><p class="note" id="geoAnInfo" style="margin:0"></p></div>
+   <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>When</th><th>Peak</th><th>k</th><th>Where</th><th>Other visits</th><th></th></tr></thead><tbody id="geoBody"></tbody></table></div>
+   <div id="geoRef" hidden></div></div>
+ </div>
+ <div class="panel" style="margin-top:12px"><div class="head"><h2>Saved spots</h2><button id="geoSpX">Save as CSV</button><button id="geoSpG">Save as GPX for map apps</button></div><ul id="geoSpots"></ul></div>
+</section>
+
+<!-- ================= Isotopes ================= -->
+<section id="v-isotopes" hidden>
+ <nav class="subs" aria-label="Parts of the isotope pages"><a href="#isotopes/field">Field guide</a><a href="#isotopes/lines">Line database</a><a href="#isotopes/series">Natural series</a></nav>
+ <div data-pane="field" class="panel"><div class="head"><h2>Isotopes and their radiation</h2></div>
+  <p class="lead small">The nuclides you are most likely to meet, with their half-lives and main emissions. Gamma yields are per decay of that nuclide unless marked. The k column is the k a single line of that energy would give with your current calibration, so you can compare it with what you measure. The Zero only measures photons (gamma and X-rays): pure alpha or beta emitters are invisible to it, apart from bremsstrahlung or energetic betas that get through the case.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Nuclide</th><th>Half-life</th><th>Decay</th><th>Main gamma lines, keV (yield)</th><th>Particle energy</th><th>k of strongest line</th><th>Where you meet it</th></tr></thead><tbody id="isoBody"></tbody></table></div></div>
+ <div data-pane="lines" class="panel" hidden><div class="head"><h2>Gamma line database</h2><label>Search <input id="dbQ" type="text" placeholder="Name or energy in keV" style="width:180px"></label><label>Group <select id="dbCat"><option value="all">Common nuclides</option><option value="nat">Natural</option><option value="med">Medical</option><option value="cal">Check sources, industry</option><option value="fis">Fission, activation</option><option value="iaea">Every gamma emitter (IAEA)</option></select></label></div>
+  <p class="note" style="margin:0 0 8px">The library the source test uses. Search by name, or type an energy in keV to find every nuclide with a line near it, for example 609 or 1461.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Nuclide</th><th>Half-life</th><th>Group</th><th>Gamma lines, keV (yield)</th><th>k of its lines</th></tr></thead><tbody id="dbBody"></tbody></table></div><p class="note" id="dbInfo"></p></div>
+ <div data-pane="series" class="panel" hidden><h2 style="margin-bottom:12px">How the natural series behave</h2><div class="fl" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))">
+   <div><h4>Uranium-238 series</h4><p>Almost all of the gamma comes from Pb-214 and Bi-214, which sit behind radon-222. Rocks, soil and concrete keep radon inside and show the full set of lines. Refined uranium (glass, glazes) is missing everything after U-234 for thousands of years, so it shows only the weak Th-234 and Pa-234m lines plus strong betas.</p></div>
+   <div><h4>Thorium-232 series</h4><p>The hard 2614 keV line of Tl-208 and the 239 keV line of Pb-212 dominate. Freshly purified thorium has little Ra-228 and builds its daughters back over years, so older mantles and electrodes are noticeably hotter than new ones.</p></div>
+   <div><h4>Radon versus thoron</h4><p>Radon-222 daughters decay with an apparent half-life of about 30–40 minutes; thoron daughters (Pb-212) with 10.6 hours. A decay curve tells the two apart even though their k values overlap.</p></div>
+   <div><h4>Potassium-40</h4><p>Natural potassium holds 0.0117% K-40, about 31 Bq per gram of potassium. An adult body carries roughly 4 kBq. Its single 1461 keV line makes potassium salts the cleanest hard reference you can buy.</p></div>
+ </div></div>
+</section>
+
+<!-- ================= Reference ================= -->
+<section id="v-safety" hidden>
+ <nav class="subs" aria-label="Parts of the reference"><a href="#safety/limits">Limits in Germany</a><a href="#safety/formulas">Formulas</a><a href="#safety/calculators">Calculators</a></nav>
+ <div data-pane="limits" class="stackp">
+  <div class="panel"><p class="lead small">Dose limits from the Strahlenschutzgesetz (StrlSchG) and Strahlenschutzverordnung (StrlSchV). They cap exposure from regulated activities; natural background and your own medical exposures are not counted against them.</p>
+   <div class="lim">
+    <div><b>1 mSv</b>per year, members of the public, effective dose (§ 80 StrlSchG). Eye lens 15 mSv, local skin 50 mSv.</div>
+    <div><b>20 mSv</b>per year, occupationally exposed persons (§ 78). The authority may allow 50 mSv in one year, at most 100 mSv over five years.</div>
+    <div><b>400 mSv</b>career total for occupationally exposed persons (§ 77).</div>
+    <div><b>1 mSv</b>to the unborn child, from when the pregnancy is declared until birth (§ 78).</div>
+   </div></div>
+  <div class="cols2">
+   <div class="panel"><h2 style="margin-bottom:6px">Organ limits for occupationally exposed persons (§ 78)</h2><div class="scroll"><table class="stack"><thead><tr><th>Group</th><th>Effective dose</th><th>Eye lens</th><th>Skin (per cm²), hands, forearms, feet</th></tr></thead><tbody>
+    <tr><td>Adults</td><td>20 mSv/year</td><td>20 mSv/year</td><td>500 mSv/year each</td></tr><tr><td>Under 18</td><td>1 mSv/year</td><td>15 mSv/year</td><td>50 mSv/year (local skin)</td></tr><tr><td>Public (§ 80)</td><td>1 mSv/year</td><td>15 mSv/year</td><td>50 mSv/year (local skin)</td></tr></tbody></table></div></div>
+   <div class="panel"><h2 style="margin-bottom:6px">Radiation protection areas (§ 52 StrlSchV)</h2><div class="scroll"><table class="stack w2"><thead><tr><th>Area</th><th>Set up when people can receive</th><th>≈ dose rate at 2000 h/year</th></tr></thead><tbody>
+    <tr><td>Überwachungsbereich (supervised area)</td><td>more than 1 mSv effective dose per year</td><td>above ≈ 0.5 µSv/h</td></tr><tr><td>Kontrollbereich (controlled area)</td><td>more than 6 mSv per year, or 15 mSv eye lens, or 150 mSv hands/skin</td><td>above ≈ 3 µSv/h</td></tr><tr><td>Sperrbereich (exclusion area)</td><td>a local dose rate above 3 mSv/h; part of the controlled area</td><td>above 3000 µSv/h</td></tr></tbody></table></div>
+    <p class="note">The hourly column assumes 40 hours a week for 50 weeks; it is a rough guide for reading your meter, not part of the rule.</p></div>
+   <div class="panel"><h2 style="margin-bottom:6px">Radon</h2><p class="small">Reference value: <b>300 Bq/m³</b> radon-222, averaged over a year, in living rooms and workplaces (§§ 124, 126 StrlSchG). It is a yardstick for when protection measures are appropriate, not a limit. German homes average about 50 Bq/m³; lung-cancer risk rises by roughly 16% per 100 Bq/m³ of long-term exposure. Your Zero cannot measure radon concentration, only the gamma of its daughters, mostly from walls.</p></div>
+   <div class="panel"><h2 style="margin-bottom:6px">For scale</h2><div class="scroll"><table class="stack"><thead><tr><th>Exposure</th><th>Dose</th></tr></thead><tbody>
+    <tr><td>Natural radiation in Germany, average (more than half of it radon)</td><td>≈ 2.1 mSv/year</td></tr><tr><td>All sources in Germany including medicine, average</td><td>≈ 3.8 mSv/year</td></tr><tr><td>0.07 µSv/h ambient gamma all year (a typical indoor reading on the Zero)</td><td>≈ 0.6 mSv/year external</td></tr><tr><td>A 3-hour flight at about 5 µSv/h</td><td>≈ 15 µSv</td></tr></tbody></table></div></div>
+  </div>
+  <p class="note" style="margin:0">Legal values as of December 2026; the binding text is on gesetze-im-internet.de. This page is orientation, not legal advice.</p>
+ </div>
+ <div data-pane="formulas" class="stackp" hidden>
+  <div class="panel"><div class="fl">
+   <div><h4>Decay</h4><p><code>A = λ·N</code>, <code>λ = ln 2 / T½</code><br><code>A(t) = A₀ · 2<sup>−t / T½</sup></code></p><p>After 10 half-lives less than 0.1% is left.</p></div>
+   <div><h4>Specific activity</h4><p><code>a = ln 2 · N<sub>A</sub> / (T½ · M)</code></p><p>N<sub>A</sub> = 6.022·10²³ /mol, M in g/mol. Natural potassium: ≈ 31 Bq per gram.</p></div>
+   <div><h4>Point source</h4><p><code>Ḣ = Γ · A / r²</code><br>Rule of thumb: <code>Ḣ [µSv/h] ≈ A [MBq] · Σ(E·Y) [MeV] / (6 · r² [m²])</code></p><p>Works roughly for 0.1–2 MeV. Cs-137 gives about 0.1 µSv/h per MBq at 1 m.</p></div>
+   <div><h4>Inverse square</h4><p><code>Ḣ₂ = Ḣ₁ · (r₁ / r₂)²</code></p><p>Only once the distance is several times the source size. Close to a wall or a large object the drop is much slower.</p></div>
+   <div><h4>Shielding</h4><p><code>I = I₀ · e<sup>−μx</sup> = I₀ · 2<sup>−x / HVL</sup></code><br><code>HVL = ln 2 / μ</code>, <code>TVL = ln 10 / μ ≈ 3.3 HVL</code></p><p>For a narrow beam. Scattered photons (build-up) make real shields let through more.</p></div>
+   <div><h4>Dose quantities</h4><p><code>D</code> in Gy = J/kg; <code>H = w<sub>R</sub> · D</code>; <code>E = Σ w<sub>T</sub> · H<sub>T</sub></code></p><p>w<sub>R</sub> = 1 for photons, electrons and muons, 20 for alphas, 2.5–20 for neutrons. The Zero shows H*(10), the operational stand-in for E.</p></div>
+   <div><h4>Counting statistics</h4><p><code>σ<sub>N</sub> = √N</code>, <code>σ<sub>R</sub> = √(R / t)</code><br>Net rate: <code>σ = √(R<sub>g</sub>/t<sub>g</sub> + R<sub>b</sub>/t<sub>b</sub>)</code></p><p>Detection limit (Currie, equal times): <code>L<sub>D</sub> ≈ 2.71 + 4.65 √B</code> counts.</p></div>
+   <div><h4>Units</h4><p>1 rem = 10 mSv; 1 Ci = 37 GBq; 1 R ≈ 8.7 mGy in air; 1 Sv/h = 10⁶ µSv/h</p><p>Dose from rate: <code>H = Ḣ · t</code>; 0.1 µSv/h for a year ≈ 0.88 mSv.</p></div>
+   <div><h4>k and energy</h4><p><code>k = count rate / dose rate</code><br><code>E ≈ 662 keV · (16 / k)<sup>0.92</sup></code></p><p>The power law through the two spec points; the Analysis tab uses the energy model you chose.</p></div>
+   <div><h4>Protection</h4><p>Distance, shielding, time, activity: the “four A” (Abstand, Abschirmung, Aufenthaltsdauer, Aktivität). Doubling the distance quarters the dose rate.</p></div>
+  </div></div>
+  <div class="panel"><h2 style="margin-bottom:6px">Half-value layers (narrow beam)</h2><div class="scroll"><table class="stack" style="max-width:760px"><thead><tr><th>Material</th><th>60 keV (Am-241)</th><th>662 keV (Cs-137)</th><th>1.25 MeV (Co-60)</th></tr></thead><tbody>
+   <tr><td>Lead</td><td>0.12 mm</td><td>5.5 mm</td><td>10 mm</td></tr><tr><td>Iron / steel</td><td>0.7 mm</td><td>12 mm</td><td>16 mm</td></tr><tr><td>Concrete</td><td>1 cm</td><td>3.9 cm</td><td>5.3 cm</td></tr><tr><td>Water</td><td>3.4 cm</td><td>8 cm</td><td>11 cm</td></tr></tbody></table></div></div>
+ </div>
+ <div data-pane="calculators" class="panel" hidden><div class="calc">
+   <div><h4>Dose rate from a source</h4><label>Activity (MBq) <input id="cA" type="number" min="0" step="any" value="1"></label><label>Σ energy × yield (MeV) <input id="cE" type="number" min="0" step="any" value="0.563"></label><label>Distance (m) <input id="cR" type="number" min="0.01" step="any" value="1"></label><output id="oD"></output><span class="small mute">Cs-137: 0.662 × 0.851 = 0.563</span></div>
+   <div><h4>Shield transmission</h4><label>Thickness (mm) <input id="cX" type="number" min="0" step="any" value="10"></label><label>Half-value layer (mm) <input id="cH" type="number" min="0.001" step="any" value="5.5"></label><output id="oT"></output><span class="small mute" id="oT2"></span></div>
+   <div><h4>Decay</h4><label>Half-life <input id="cT" type="number" min="0" step="any" value="30.08"></label><label>Elapsed <input id="cTt" type="number" min="0" step="any" value="10"></label><output id="oF"></output><span class="small mute">Both in the same unit (years, days, hours…)</span></div>
+   <div><h4>How long to measure</h4><label>Rate with source (cps) <input id="cG" type="number" min="0" step="any" value="1.2"></label><label>Background (cps) <input id="cB" type="number" min="0" step="any" value="1.0"></label><label>Wanted precision of net rate (%) <input id="cP" type="number" min="0.1" step="any" value="5"></label><output id="oM"></output><span class="small mute">Each, with source and for background, for the count rate. k needs several times longer because the dose rate is noisier.</span></div>
+ </div></div>
+</section>
+
+<!-- ================= Simulations ================= -->
+<section id="v-sim" hidden>
+ <nav class="subs" aria-label="Parts of the simulations"><a href="#sim/fields">Radiation fields</a><a href="#sim/lab">Simulation lab</a><a href="#sim/method">Detector and method</a></nav>
+ <div data-pane="fields" class="stackp">
+  <div class="panel"><div class="head"><h2>Simulated radiation fields</h2></div>
+   <p class="lead small">Monte Carlo photon transport through soil, concrete and brick, folded with a model of the Zero's 14 mm plastic detector. The main finding: natural radiation reaches the detector mostly as scattered photons, so its k is about 20, much softer than the bare gamma lines (7 to 12) suggest. The cosmic component, which has a k near 1, pulls the total down to the 13 to 17 that real backgrounds show.</p>
+   <div class="scroll"><table class="stack"><thead><tr><th>Field</th><th>Zero reading, µSv/h</th><th>Count rate, cps</th><th>k</th><th>k with cosmic</th><th>Scattered dose</th><th>Dose from</th></tr></thead><tbody id="simBody"></tbody></table></div>
+   <p class="note">Typical material activities, not your buildings': soil K 400, Ra 35, Th 30 Bq/kg; concrete 400/40/30; clay brick 670/50/50; granite 1200/90/80. Dose and count rate scale with the activities; k barely does. Cosmic: 0.03 µSv/h with k 0.9 (measured on flights). Rows marked “your log” come from the loaded file.</p></div>
+  <div class="cols2">
+   <div class="panel"><div class="head"><h2>Where dose and counts come from</h2><label>Field <select id="simSel" style="max-width:240px"></select></label></div><div id="simSpec" class="ch"></div><p class="note">Dose follows the primary lines; counts come largely from the scattered continuum below 500 keV. That gap is what makes scattered fields soft in k.</p></div>
+   <div class="panel"><h2 style="margin-bottom:6px">Bare lines against scattered fields</h2><div class="scroll"><table class="stack"><thead><tr><th>Series</th><th>k, bare lines (room)</th><th>k, scattered (room)</th><th>k, scattered (soil)</th></tr></thead><tbody id="simSer"></tbody></table></div>
+    <h3 style="margin:16px 0 4px">Being next to a wall</h3><p class="small" style="margin:0">Inside a closed concrete or brick room the field is nearly the same everywhere: 6 cm from a wall the simulation gives only about 2% more than at the centre. A jump of some 40% along a wall therefore points to a more active material in that spot (natural stone, a different block, tiles), or to a less enclosed room elsewhere, rather than to distance alone.</p></div>
+  </div>
+ </div>
+ <div data-pane="lab" class="stackp" hidden>
+  <div class="panel" id="lab">
+   <div class="head"><h2>Simulation lab</h2><details class="help"><summary>About</summary><div><p>The same Monte Carlo, run here in the background with your own geometry. More photons give smoother results; a million takes a few seconds. Keep a result to overlay it on your measurements and to add it to the source test.</p></div></details></div>
+   <div class="lab">
+    <div class="cc">
+     <label>Setup<select id="lbMode"><option value="point">Point source, optional shield</option><option value="ground">Ground (soil, granite, concrete slab)</option><option value="room">Room with walls</option><option value="wall">Single wall</option></select></label>
+     <div data-m="point"><label>Source<select id="lbNuc"></select></label><label id="lbIaeaL" hidden>Nuclide<input id="lbIaea" type="text" list="iaeaList" placeholder="e.g. Ir-192"></label>
+      <div class="three"><label>Activity, kBq<input id="lbA" type="number" min="0" step="any" value="37"></label><label>Distance, cm<input id="lbD" type="number" min="1" step="any" value="10"></label><label title="From the shield to the detector">Gap, cm<input id="lbG" type="number" min="0" step="any" value="1"></label></div>
+      <div class="three"><label class="w2">Shield<select id="lbSh"><option value="">None</option><option value="lead" selected>Lead</option><option value="iron">Iron / steel</option><option value="aluminium">Aluminium</option><option value="concrete">Concrete</option><option value="water">Water</option></select></label><label>Thickness, mm<input id="lbT" type="number" min="0" step="any" value="5"></label></div></div>
+     <div data-m="ground" hidden><div class="three"><label class="w2">Material<select id="lbGm"><option value="soil">Soil, 1.6 g/cm³</option><option value="granite">Granite, 2.65 g/cm³</option><option value="concrete">Concrete slab, 2.3 g/cm³</option></select></label><label>Height, cm<input id="lbH" type="number" min="1" step="any" value="100"></label></div><label>Cs-137 fallout, kBq/m²<input id="lbCs" type="number" min="0" step="any" value="0"></label></div>
+     <div data-m="room" hidden><div class="three"><label class="w2">Walls<select id="lbRm"><option value="concrete">Concrete, 2.3 g/cm³</option><option value="brick">Clay brick, 1.8 g/cm³</option><option value="stone">Natural stone, 2.65 g/cm³</option></select></label><label>Thickness, cm<input id="lbWt" type="number" min="1" step="any" value="20"></label></div>
+      <div class="three"><label>Length, m<input id="lbL" type="number" min="1" step="any" value="4"></label><label>Width, m<input id="lbW" type="number" min="1" step="any" value="5"></label><label>Height, m<input id="lbHh" type="number" min="1.5" step="any" value="2.8"></label></div>
+      <div class="three"><label class="w2">Detector<select id="lbPos"><option value="c">Room centre, 1 m high</option><option value="w">Near a wall, 1 m high</option></select></label><label>From wall, cm<input id="lbWd" type="number" min="1" step="any" value="6"></label></div></div>
+     <div data-m="wall" hidden><div class="three"><label>Wall<select id="lbWm"><option value="concrete">Concrete</option><option value="brick">Brick</option><option value="stone">Stone</option></select></label><label>Thickness, cm<input id="lbWt2" type="number" min="1" step="any" value="20"></label><label>Distance, cm<input id="lbWd2" type="number" min="0.5" step="any" value="10"></label></div>
+      <div class="three"><label>Width, m<input id="lbWW" type="number" min="0.2" step="any" value="4"></label><label>Height, m<input id="lbWH" type="number" min="0.2" step="any" value="2.8"></label><label>Detector at, m<input id="lbWz" type="number" min="0" step="any" value="1"></label></div></div>
+     <div data-m="ground room wall" hidden><div class="three"><label>K-40, Bq/kg<input id="lbK" type="number" min="0" step="any" value="400"></label><label>Ra-226, Bq/kg<input id="lbU" type="number" min="0" step="any" value="35"></label><label>Th-232, Bq/kg<input id="lbTh" type="number" min="0" step="any" value="30"></label></div></div>
+     <label>Photons<select id="lbN"><option value="200000">200 000 (quick)</option><option value="1000000" selected>1 million</option><option value="4000000">4 million (smooth)</option></select></label>
+     <label class="chk"><input id="lbCos" type="checkbox"> Add cosmic radiation (0.03 µSv/h, k 0.9)</label>
+     <div class="bar"><button id="lbRun" class="primary">Run</button><button id="lbScanB">Thickness scan</button><button id="lbStop" disabled>Stop</button></div>
+     <div class="prog"><i id="lbProg"></i></div><p class="note" id="lbStat" style="margin:0" role="status">Ready.</p>
+    </div>
+    <div>
+     <div class="ros"><div class="ro"><span>Zero reading, µSv/h</span><b id="lbRd">–</b></div><div class="ro"><span>Count rate, cps</span><b id="lbRc">–</b></div><div class="ro"><span>k</span><b id="lbRk">–</b></div><div class="ro"><span>Scattered dose</span><b id="lbRs">–</b></div></div>
+     <p class="small" id="lbRe"></p>
+     <div id="lbSpec" class="ch"><div class="empty">Press “Run” to see which photon energies carry the dose and the counts.</div></div><div id="lbScan" class="ch" hidden></div>
+     <p class="note" id="lbNote"></p>
+     <div class="bar" style="margin-top:8px"><button id="lbKeep" disabled>Keep for comparison</button><button id="lbClear">Clear kept results</button></div><p class="small" id="lbKept" style="margin:8px 0 0"></p>
+    </div>
+   </div>
+   <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><div class="head" style="margin:0"><h3>Detector model</h3><label>Pulse threshold, keV <input id="lbThr" type="number" min="1" step="any" value="20" style="width:66px"></label><label>Case, mm <input id="lbCase" type="number" min="0" step="any" value="1.5" style="width:66px"></label><button id="lbDet">Simulate response</button><button id="lbDetUse" hidden>Use as energy model</button></div>
+    <p class="note">Re-simulate the Zero's response with another pulse threshold or case thickness. The lab then uses it, and you can make it the energy model everywhere.</p><p class="small" id="lbDetInfo" style="margin:6px 0 0"></p></div>
+  </div>
+ </div>
+ <div data-pane="method" class="cols2" hidden>
+  <div class="panel"><div class="head"><h2>Detector response k(E)</h2><button id="simCopy">Copy as CSV</button></div><div id="simResp" class="ch"></div><p class="note">Simulated k for single energies, with a band for a pulse threshold of 10 to 30 keV, against the power law, the spec points and your calibration points. Below about 150 keV the response depends on the unknown threshold, so energies there stay unreliable. <span id="simMsg" role="status"></span></p></div>
+  <div class="panel"><h2 style="margin-bottom:8px">How it was done</h2><ul class="small tight">
+   <li>Photons from K-40, the uranium series (radium onwards) and the thorium series, emitted uniformly in 100 cm of soil, 20 cm concrete or 24 cm brick walls of a 4 × 5 × 2.8 m room; photoelectric absorption and Compton scattering (Klein–Nishina) with cross sections from xraylib; Rayleigh scattering and pair production left out.</li>
+   <li>Checked against reference air-kerma coefficients: outdoor K-40 0.042 nGy/h per Bq/kg (reference 0.0417); the main-line lists for uranium and thorium came out 13% low and were scaled to the reference; the concrete room then lands within 5 to 9% of the EU reference room.</li>
+   <li>Detector: 14 mm polystyrene cube in a 1.5 mm polycarbonate case, pulse threshold 20 keV, scaled so Cs-137 reads 16 and tilted slightly so Co-60 reads 8. Dose is H*(10) from ICRP 74 conversion coefficients.</li>
+   <li>The C and OpenMC sources are in the <a href="https://github.com/htbNoob/zero-log-explorer/tree/main/simulation" target="_blank" rel="noopener">simulation folder of the original project</a>; OpenMC repeats the detector and room parts with full physics, and its output can be imported under <a href="#analysis/energy">Energy model</a>.</li></ul></div>
+ </div>
+</section>
+</main>
+<footer>Runs entirely in your browser; files are not uploaded. Not a Radiacode product. Charts by uPlot (MIT, © Leon Sorokin). Nuclide data: IAEA IsotopeBrowser (MIT, © IAEA Nuclear Data Section). Device protocol after radiacode (© Maxim Andreev) and radiacode.js (© bsharper), both MIT. Typeface: Fira Sans (OFL). <a href="https://github.com/htbNoob/ZeroLogExplorerWebApp" target="_blank" rel="noopener">Source code</a></footer>
+<script src="vendor/uPlot.iife.min.js" defer></script>
+<script src="js/data-simulation.js" defer></script>
+<script src="js/data-threshold.js" defer></script>
+<script src="js/data-crosssections.js" defer></script>
+<script src="js/data-iaea.js" defer></script>
+<script src="js/core.js" defer></script>
+<script src="js/response.js" defer></script>
+<script src="js/episodes.js" defer></script>
+<script src="js/charts.js" defer></script>
+<script src="js/results.js" defer></script>
+<script src="js/stretches.js" defer></script>
+<script src="js/route.js" defer></script>
+<script src="js/nuclides.js" defer></script>
+<script src="js/fields.js" defer></script>
+<script src="js/lab.js" defer></script>
+<script src="js/compare.js" defer></script>
+<script src="js/sourcetest.js" defer></script>
+<script src="js/analysis.js" defer></script>
+<script src="js/calsources.js" defer></script>
+<script src="js/protocol.js" defer></script>
+<script src="js/link.js" defer></script>
+<script src="js/recording.js" defer></script>
+<script src="js/meters.js" defer></script>
+<script src="js/live.js" defer></script>
+<script src="js/export.js" defer></script>
+<script src="js/calibration.js" defer></script>
+<script src="js/wiring.js" defer></script>
+<script src="js/tracks.js" defer></script>
+<script src="js/stations.js" defer></script>
+<script src="js/example.js" defer></script>
+<script src="js/start.js" defer></script>
+</body>
+</html>

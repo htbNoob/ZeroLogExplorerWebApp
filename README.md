@@ -1,0 +1,69 @@
+# Zero log explorer, web app
+
+**https://htbnoob.github.io/ZeroLogExplorerWebApp/**
+
+Analyses CSV exports and tracks from a Radiacode Zero in the browser, and can read the device live. The Zero
+reports a count rate and a dose rate but no spectrum; their ratio **k = count rate ÷ dose rate** still tells you
+how hard the radiation is, so it works as a spectrum with a single bin.
+
+![The analysis of an example log](docs/preview.png)
+
+This is the web version of the Android tool [zero-log-explorer](https://github.com/htbNoob/zero-log-explorer).
+The calculations are the same code; the layout is new, and everything that needed the Android app now uses
+browser functions. There is no server: files stay on your device, and the page works offline after the first visit.
+
+## Tabs
+
+- **Analysis**: open one or more CSV exports (button, or drop them on the page). Timeline with count rate and dose
+  rate, k of any window with the background taken off, the k scale, episodes, steady stretches and places, the test
+  "single line or natural mix?", k over time, daily cycle, distributions, energy model and k guide.
+- **Live**: connects by Bluetooth or USB, records, shows k as it builds up, and calibrates the detector model with
+  known sources. A demo device speaks the same protocol, for trying it without hardware.
+- **Tracks**: finds spots that stand out along tracks recorded with the Radiacode app (`.zrctrk`, `.rctrk`), and
+  compares them with the nearest official station (BfS, Germany only).
+- **Isotopes**, **Reference**: gamma lines, natural series, German dose limits, formulas, calculators.
+- **Simulations**: simulated fields, and a lab that runs the Monte Carlo in the browser with your own geometry.
+
+An example log and an example track are built in. Both are simulated.
+
+## Which browser
+
+Everything except the device connection runs in any current browser. Web pages may use Bluetooth and USB only in
+Chrome, Edge and other Chromium browsers, on a computer or an Android phone, not in Safari or Firefox. Close the
+official Radiacode app before connecting, and leave the page in front while recording, because browsers slow down
+hidden pages.
+
+Chrome and Edge can install the page as an app (menu, "Install"). On Android, a CSV or track can then be shared
+straight from the Radiacode app to it.
+
+## What leaves the device
+
+Nothing, with one exception that you start yourself: "Official station" downloads the station list of the German
+Federal Office for Radiation Protection (`www.imis.bfs.de`), picks the nearest station in the browser, and asks for
+that station's readings. Your position is not sent. Map links open only when you press them.
+
+## Differences from the Android version
+
+- Count rate and dose rate are drawn in separate lanes instead of over each other with two axes.
+- In the first blocks of a live phase (fewer than four), the error of k was stated far too small, so a calibration
+  point could look "precise enough" after ten seconds. It now follows from the number of counts.
+- "Reset to defaults" under the calibration points did nothing (two buttons shared one name). Resetting the points
+  and going back to the simulated model are now two separate buttons.
+- "k over time" stretched its axis over years when the window held only one bin.
+
+## Publishing with GitHub Pages
+
+Settings, Pages, "Deploy from a branch", branch `main`, folder `/docs`. There is no build step: `docs/` is the page.
+
+    docs/index.html      the page
+    docs/css/app.css     its look
+    docs/js/             plain scripts, loaded in order; data-*.js hold tables, montecarlo-worker.js the simulation
+    docs/sw.js           offline copy and sharing (list new files here)
+
+To try it locally: `python3 -m http.server --directory docs` and open http://localhost:8000/.
+
+## Credits
+
+Nuclide data: IAEA IsotopeBrowser. Device protocol after [radiacode](https://github.com/cdump/radiacode) and
+[radiacode.js](https://github.com/bsharper/radiacode.js). Charts: [uPlot](https://github.com/leeoniya/uPlot).
+Typeface: Fira Sans. Licences in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). Not a Radiacode product.
