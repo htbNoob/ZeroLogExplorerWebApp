@@ -67,7 +67,8 @@ statistics only and say nothing about unknown material activities or the detecto
 
 A tab in the analysis, for the chosen window, for all places or a single one, with or without the episodes:
 
-- **Distribution** of counts, dose rate or k per interval, with adjustable interval length, bins and fit range. Functions:
+- **Distribution** of counts, dose rate, k or approximate energy per interval (k and energy raw or net of
+  background), with adjustable interval length, bins and fit range. Functions:
   Poisson, negative binomial, Gaussian, two and three Gaussians, Gaussian on a flat baseline, Student t, log-normal,
   gamma, or a formula of your own. Binned maximum likelihood (Baker and Cousins 1984).
 - **Baseline over time**: constant, line, parabola, cubic, daily wave, line with daily wave, decay to a level, step, or
