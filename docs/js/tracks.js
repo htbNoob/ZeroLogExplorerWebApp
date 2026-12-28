@@ -43,7 +43,7 @@ async function geoOpen(files){const st=$('geoSt');st.textContent='Reading…';
     if(ratio>0){let bd=1e9;for(const u in GEOU){const k=ratio/GEOU[u],dd=Math.abs(Math.log(k/14));if(dd<bd){bd=dd;best=u}}}
     $('geoU').value=store.geoU&&store.geoUauto===false?store.geoU:best;geoRun()}
   catch(e){st.textContent='Could not read the track: '+e.message}}
-function geoRun(){if(!GEO)return;const P=GEO.pts,n=P.length,W=+$('geoW').value*3600e3,G=5*60e3,f=GEOU[$('geoU').value],Z=+$('geoZ').value;
+function geoRun(){if(!GEO)return;const P=GEO.pts,n=P.length,W=numOf('geoW')*3600e3,G=5*60e3,f=GEOU[$('geoU').value],Z=numOf('geoZ');
   for(const p of P)p.du=isFinite(p.d)?p.d*f:NaN;
   const S=[];let s0=0;for(let i=1;i<=n;i++)if(i===n||P[i].t-P[i-1].t>10*60e3){S.push({i0:s0,i1:i});s0=i}
   const sesOf=new Int32Array(n);S.forEach((s,k)=>{for(let i=s.i0;i<s.i1;i++)sesOf[i]=k});
@@ -98,14 +98,14 @@ const KIND={level:['Level change','Stayed high for more than 20 minutes: a diffe
 function renderGeo(){const G=GEO,P=G.pts,st=$('geoSt');
   const span=`${fmtWhen(P[0].t)} – ${fmtWhen(P[P.length-1].t)}`;
   st.innerHTML=`<b>${esc(G.titles.join(', '))}</b>${G.model?` · ${esc(G.model)}`:''} · ${P.length.toLocaleString()} readings with position in ${G.S.length} session${G.S.length>1?'s':''}, ${esc(span)}. Typical scatter of a reading around its reference: ±${esc(Math.round(100*G.sc))} % at 1 cps. Times in this device's time zone; dose column read as ${esc($('geoU').selectedOptions[0].textContent)}.`;
-  $('geoBody').innerHTML=G.an.length?G.an.map(a=>{const ref=a.bs===1?`${esc($('geoW').value)} h before`:'rest of the session';
+  $('geoBody').innerHTML=G.an.length?G.an.map(a=>{const ref=a.bs===1?`${esc(String(numOf('geoW')))} h before`:'rest of the session';
     const o=a.oth?`${esc(fmt(a.oth.c,3))} cps on ${a.oth.v} other visit${a.oth.v>1?'s':''} (${a.oth.n} readings within ${Math.round(a.R)} m)${a.oth.c>=a.b+0.5*(a.c-a.b)?' · <b>seen again</b>: this place reads high every time':' · not seen again'}`:'no other visit here';
     return `<tr data-an="${a.no}"><td><b>${a.no}</b></td><td><b>${esc(fmtWhen(a.t0))}</b><div class="mute small">${esc(fmtDur(Math.max(4,a.dur)))} · ${esc(KIND[a.kind][0])}</div></td>
       <td class="k">${esc(fmt(a.c,3))} cps<div class="mute small">reference ${esc(fmt(a.b,3))} (${ref}) · ×${esc((a.c/a.b).toFixed(2))} · ${esc(a.z.toFixed(1))} σ</div></td>
       <td>${a.k?`k ${esc(fmt(a.k,3))}<div class="mute small">≈ ${esc(eText(a.k))}</div>`:'<span class="mute small">dose rise too small for k</span>'}</td>
       <td>${esc(a.lat.toFixed(6))}, ${esc(a.lon.toFixed(6))}<div class="mute small">± ${isFinite(a.acc)?Math.round(a.acc):'?'} m GPS${a.still?'':` · moved ${Math.round(a.moved)} m`}</div><div class="small">${linksHtml(a.lat,a.lon)}</div></td>
       <td class="small">${o}</td><td><button data-gshow="${a.no}">Show</button> <button data-gsave="${a.no}">Save spot</button> <button data-gref="${a.no}">Official station</button></td></tr>`}).join(''):`<tr><td colspan="7" class="mute">No reading rose ${esc(G.Z)} σ above its reference. Lower the threshold to see weaker candidates.</td></tr>`;
-  $('geoAnInfo').textContent=G.an.length?`${G.an.length} candidate${G.an.length>1?'s':''}, strongest first. Each was at least ${G.Z} σ above the median of the ${$('geoW').value} h before.`:'';
+  $('geoAnInfo').textContent=G.an.length?`${G.an.length} candidate${G.an.length>1?'s':''}, strongest first. Each was at least ${G.Z} σ above the median of the ${numOf('geoW')} h before.`:'';
   $('geoSes').innerHTML=G.S.map((s,k)=>`<tr data-ses="${k}" class="${k===GEOSEL?'sel':''}"><td><b>${esc(fmtWhen(s.t0))}</b><div class="mute small">${esc(fmtDur((s.t1-s.t0)/1000))} · ${s.n} readings${s.dist>50?` · ${s.dist>=1000?(s.dist/1000).toFixed(1)+' km':Math.round(s.dist)+' m'} travelled${s.dv>0.5*s.dist?', mostly by vehicle':''}`:''}</div></td><td>${esc(fmt(s.c,3))} cps</td><td>${isFinite(s.du)?esc(fmt(s.du,3))+' µSv/h':'–'}</td><td>${s.du>0?esc(fmt(s.c/s.du,3)):'–'}</td><td>${s.na||''}</td><td class="small"><a href="${gLink(s.lat,s.lon).g}" target="_blank" rel="noopener">${esc(s.lat.toFixed(4))}, ${esc(s.lon.toFixed(4))}</a></td></tr>`).join('');
   $('geoOut').hidden=false;drawGeoSel();renderSpots()}
 function geoView(){const G=GEO,s=G.S[GEOSEL];return {i0:s.i0,i1:s.i1}}
@@ -156,8 +156,8 @@ function spotsCSV(){return 'Latitude;Longitude;Found;Count rate cps;Reference cp
 function spotsGPX(){const x=s=>String(s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
   return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Zero log explorer" xmlns="http://www.topografix.com/GPX/1/1">\n`+SPOTS.map((s,i)=>`<wpt lat="${s.lat}" lon="${s.lon}"><time>${new Date(s.t).toISOString()}</time><name>${x('Spot '+(i+1)+(s.note?': '+s.note:''))}</name><desc>${x(`${fmt(s.c,3)} cps vs ${fmt(s.b,3)} reference (${s.z} sigma)`)}</desc></wpt>`).join('\n')+'\n</gpx>\n'}
 function initGeo(){$('geoFile').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';if(f.length)geoOpen(f)});
-  ['geoW','geoZ','geoU'].forEach(id=>{if(store[id]&&id!=='geoU')$(id).value=store[id];$(id).addEventListener('change',()=>{store[id]=$(id).value;if(id==='geoU')store.geoUauto=false;save();if(id!=='geoU'){$(id+'V').textContent=$(id).value}geoRun()})});
-  ['geoW','geoZ'].forEach(id=>{$(id).addEventListener('input',()=>$(id+'V').textContent=$(id).value);$(id+'V').textContent=$(id).value});
+  $('geoU').addEventListener('change',()=>{store.geoU=$('geoU').value;store.geoUauto=false;save();geoRun()});
+  {let tm=0;for(const [id,min,max,label] of [['geoW',0.25,24,'Reference, hours before'],['geoZ',2,20,'Threshold in σ']])pairNum(id,{min,max,step:id==='geoW'?0.05:0.1,label,value:store[id]},v=>{store[id]=v;save();clearTimeout(tm);tm=setTimeout(geoRun,120)})}
   $('geoBody').addEventListener('click',e=>{const sh=e.target.dataset.gshow,sv=e.target.dataset.gsave,gr=e.target.dataset.gref;const a=GEO&&GEO.an.find(x=>x.no===+(sh||sv||gr));if(!a)return;
     if(sh){GEOSEL=a.ses;GEOHL=a.no;drawGeoSel();const u=charts.geoT;if(u){const pad=Math.max(300,(a.t1-a.t0)/1000);u.setScale('x',{min:a.t0/1000-pad,max:a.t1/1000+pad})}$('geoSelT').scrollIntoView({behavior:'smooth',block:'start'})}
     if(sv){saveSpot(a);e.target.textContent='Saved';e.target.disabled=true}

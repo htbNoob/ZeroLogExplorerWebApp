@@ -48,13 +48,17 @@ function startValues(t,pars){const m={};for(const q of (t||'').matchAll(/([a-z_]
 const STQ={c:{name:'Counts per interval',unit:'counts',axis:'counts per interval'},d:{name:'Dose rate',unit:'µSv/h',axis:'dose rate, µSv/h'},k:{name:'k',unit:'',axis:'k, cps per µSv/h'},E:{name:'≈ Energy',unit:'keV',axis:'≈ energy, keV'}};
 const stK=q=>q==='k'||q==='E';
 function placeMap(){const id=stGet('stPl');if(id===''||id==null||!PLACES[+id])return null;const a=new Uint8Array(D.n);for(const g of PLACES[+id].members)a.fill(1,g.i0,g.i1+1);return a}
-function groups(sec,leave){const PM=placeMap(),nt=stGet('stNet')==='1'&&stK(stGet('stQ')),m=Math.max(1,Math.round(sec/D.med)),out=[];let i=lb(WIN[0]);const i1=lb(WIN[1]);
-  while(i+m<=i1){let ok=true;for(let j=i+1;j<i+m;j++)if(D.t[j]-D.t[j-1]>3*D.med){i=j;ok=false;break}if(!ok)continue;
-    const a=acc();let ex=0;for(let j=i;j<i+m;j++){add(a,j);if(leave&&inEp[j]||PM&&!PM[j])ex++}const s=fin(a);if(s){const T=s.T;if(nt){const n=net(s,BG);s.k=n&&n.sig&&n.k>0?n.k:null;s.sk=n?n.sk:null}
+// neighbouring records joined until the time is as close as possible to the chosen length: records may be unevenly spaced.
+// tight: only intervals of nearly equal length, which counting whole counts needs
+function groups(sec,leave,tight){const PM=placeMap(),nt=stGet('stNet')==='1'&&stK(stGet('stQ')),out=[],i1=lb(WIN[1]);let i=lb(WIN[0]);
+  while(i<i1){let j=i,T=D.w[i];while(j+1<i1&&D.t[j+1]-D.t[j]<=3*D.med&&Math.abs(T+D.w[j+1]-sec)<Math.abs(T-sec))T+=D.w[++j];
+    if(sec>D.med&&T<0.6*sec||sec>=60&&T>1.7*Math.max(sec,D.med)){i=j+1;continue}
+    const a=acc();let ep=0,op=0;for(let q=i;q<=j;q++){add(a,q);if(inEp[q])ep++;if(PM&&!PM[q])op++}const s=fin(a);if(s){if(nt){const n=net(s,BG);s.k=n&&n.sig&&n.k>0?n.k:null;s.sk=n?n.sk:null}
       // energy of an interval from its k; its error is half the distance between the energies of k ± error
-      const E=s.k>0?kToE(s.k):null,sE=E!=null&&s.sk>0?Math.abs(kToE(Math.max(s.k-s.sk,s.k/3))-kToE(s.k+s.sk))/2:null;out.push({E,sE,i0:i,i1:i+m-1,t0:D.t[i]-D.w[i],t1:D.t[i+m-1],T,c:s.c,d:s.d,sd:s.sd,k:s.k,sk:s.sk,ex:ex>0})}i+=m}
-  // measuring times differ by a few per cent; counts are quoted for the common length
-  const Ts=out.map(g=>g.T).sort((a,b)=>a-b),T0=Ts.length?Ts[Ts.length>>1]:sec;const keep=out.filter(g=>Math.abs(g.T/T0-1)<0.1);for(const g of keep)g.n=Math.round(g.c*T0);keep.T=T0;keep.m=m;return keep}
+      const E=s.k>0?kToE(s.k):null,sE=E!=null&&s.sk>0?Math.abs(kToE(Math.max(s.k-s.sk,s.k/3))-kToE(s.k+s.sk))/2:null;out.push({E,sE,i0:i,i1:j,t0:D.t[i]-D.w[i],t1:D.t[j],T:s.T,c:s.c,d:s.d,sd:s.sd,k:s.k,sk:s.sk,ep:ep>0,op:op>0,ex:leave&&ep>0||op>0})}i=j+1}
+  const mid=v=>{v.sort((a,b)=>a-b);return v[v.length>>1]},T0=out.length?mid(out.map(g=>g.T)):sec;
+  // measuring times differ a little; counts are quoted for the common length
+  const keep=tight?out.filter(g=>Math.abs(g.T/T0-1)<0.1):out;for(const g of keep)g.n=Math.round(g.c*T0);keep.T=T0;keep.m=out.length?mid(out.map(g=>g.i1-g.i0+1)):1;keep.uneven=out.filter(g=>!g.ex).length-keep.filter(g=>!g.ex).length;return keep}
 const stVal=(q,g)=>q==='c'?g.n:q==='d'?g.d:q==='E'?g.E:g.k,stErr=(q,g)=>q==='d'?g.sd:q==='E'?g.sE:g.sk;
 
 /* ---------- functions for distributions ---------- */
@@ -81,6 +85,8 @@ function histogram(v,q,o){const disc=q==='c',s=v.slice().sort((a,b)=>a-b),n=s.le
     const a=s[Math.floor(.01*n)],b=s[Math.floor(.99*(n-1))],w=(b-a)||Math.abs(a)*.1||1;lo=Math.min(a-.3*w,Math.max(s[0]-.04*w,a-1.5*w));hi=Math.max(b+.3*w,Math.min(s[n-1]+.04*w,b+1.5*w));if(s[0]>=0)lo=Math.max(0,lo)}
   if(disc){lo=Math.floor(lo);hi=Math.ceil(hi)}else if(!(hi>lo)){lo-=0.5*Math.abs(lo||1);hi+=0.5*Math.abs(hi||1)}
   const iqr=s[Math.floor(.75*(n-1))]-s[Math.floor(.25*(n-1))],fd=Math.min(80,Math.max(8,Math.round((hi-lo)/(2*(iqr||(hi-lo)/5)/Math.cbrt(n)))));let nb=o.bins||fd,w;
+  if(o.bw>0){// a chosen width: edges at whole multiples of it, unless the range was chosen too
+    w=disc?Math.max(1,Math.round(o.bw)):o.bw;const span=disc?hi-lo+1:hi-lo;w=Math.max(w,disc?Math.ceil(span/400):span/398);if(o.from==null)lo=Math.floor(lo/w+1e-9)*w;nb=Math.max(1,(o.to!=null?Math.round:Math.ceil)(((disc?hi-lo+1:hi-lo)/w)-1e-9))}else
   if(disc){w=Math.max(1,Math.round((hi-lo+1)/nb));nb=Math.max(1,Math.ceil((hi-lo+1)/w))}else w=(hi-lo)/nb;
   const h=new Array(nb).fill(0),e=Array.from({length:nb+1},(_,i)=>lo+i*w),mem=Array.from({length:nb},()=>[]);let out=0;v.forEach((x,i)=>{let b=Math.floor((x-lo)/w+(disc?1e-9:0));if(!disc&&b===nb&&x<=hi+1e-12)b=nb-1;if(b<0||b>=nb){out++;return}h[b]++;mem[b].push(i)});
   return {h,e,w,nb,disc,lo,hi:e[nb],out,open:o.from==null&&o.to==null&&!out,mem,n:h.reduce((a,b)=>a+b,0),v:v.filter(x=>x>=lo&&x<=e[nb])}}
@@ -140,24 +146,36 @@ function fitTime(M,pts,X,cnt){const F=pts.filter(p=>!p.ex&&p.s>0),n=F.length,y=F
 
 /* ---------- the pane ---------- */
 let STR=null,STRANGE={h:null,t:null},STDIRTY=true;
-const stDef={stView:'hist',stQ:'c',stInt:'900',stLeave:true,stDm:'pois',stTm:'c',stLog:'1',stB:0,stF:'a + b*exp(-x/c)',stS:'',stPl:'',stNet:'0'};
+const stDef={stView:'hist',stQ:'c',stInt:'900',stLeave:true,stDm:'pois',stTm:'c',stLog:'1',stB:0,stBw:0,stF:'a + b*exp(-x/c)',stS:'',stPl:'',stNet:'0'};
 const stGet=id=>store[id]===undefined?stDef[id]:store[id];
 function statsVisible(){return document.body.dataset.view==='analysis'&&document.body.dataset.pane==='fits'&&D}
 function drawStats(){STDIRTY=true;if(statsVisible())runStats()}
 const pText=p=>p==null?'–':p<1e-4?'< 0.0001':p<0.01?p.toFixed(4):p.toFixed(2);
 const killChart=id=>{if(charts[id]){charts[id].destroy();delete charts[id]}$(id).innerHTML=''};
 let STQUICK=false,STTIM=0;
+// the places of the log with their time inside the window and the share of it that belongs to episodes
+function placesIn(){const L=PLACES.map(p=>({id:p.id,T:0,E:0})),i1=lb(WIN[1]),sel=stGet('stPl');for(let i=lb(WIN[0]),s=0;i<i1;i++){while(s<SEGS.length-1&&SEGS[s].i1<i)s++;const p=SEGS[s]&&SEGS[s].place;if(p!=null&&L[p]){L[p].T+=D.w[i];if(inEp[i])L[p].E+=D.w[i]}}
+  for(const p of L)p.ep=p.T>0?p.E/p.T:0;return L.filter(p=>p.T>0||String(p.id)===sel).sort((a,b)=>b.T-a.T)}
 function runStats(){STDIRTY=false;const V=stGet('stView'),q=stGet('stQ'),sec=+stGet('stInt'),leave=!!stGet('stLeave');
   document.querySelectorAll('#stats [data-sv]').forEach(e=>{e.hidden=!e.dataset.sv.split(' ').includes(V)});document.querySelectorAll('#stView button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===V));
   $('stList').innerHTML='';$('stMsg').textContent='';STR=null;$('stClr').hidden=!(V==='hist'&&STRANGE.h||V==='time'&&STRANGE.t);if(V!=='time')$('stRT').textContent='';
-  {const s=$('stPl'),h='<option value="">All</option>'+PLACES.slice(0,12).map(p=>`<option value="${p.id}">${pLabel(p.id)} (${esc(fmt(p.s.c,3))} cps, ${esc(fmtDur(p.s.T))})</option>`).join('');if(s.innerHTML!==h)s.innerHTML=h;if(!PLACES[+stGet('stPl')])store.stPl='';s.value=stGet('stPl')}
-  const none=t=>{killChart('stM');killChart('stR');$('stM').innerHTML=`<div class="empty">${esc(t)}</div>`;$('stPar').innerHTML='';$('stCmp').innerHTML='';$('stTxt').textContent='';$('stInfo').textContent=''};
+  {const s=$('stPl'),h='<option value="">All in the window</option>'+placesIn().map(p=>`<option value="${p.id}">${pLabel(p.id)} (${esc(fmt(PLACES[p.id].s.c,3))} cps, ${p.T>0?esc(fmtDur(p.T))+(p.ep>.9?', in episodes':''):'not in this window'})</option>`).join('');if(s.innerHTML!==h)s.innerHTML=h;if(!PLACES[+stGet('stPl')])store.stPl='';s.value=stGet('stPl')}
+  const none=(t,fix=[])=>{killChart('stM');killChart('stR');$('stBV').textContent='';$('stM').innerHTML=`<div class="empty"><div>${esc(t)}</div>${fix.length?`<div class="bar" style="justify-content:center;margin-top:12px">${fix.map(f=>`<button type="button" data-fix="${f[0]}">${esc(f[1])}</button>`).join('')}</div>`:''}</div>`;$('stPar').innerHTML='';$('stCmp').innerHTML='';$('stTxt').textContent='';$('stInfo').textContent=''};
   if(V==='noise')return noiseView(q,leave,none);
-  const G0=groups(sec,leave),G=G0.filter(g=>stVal(q,g)!=null&&isFinite(stVal(q,g)));G.T=G0.T;G.m=G0.m;const used=G.filter(g=>!g.ex),weak=G0.filter(g=>!g.ex).length-used.length;
-  if(used.length<8&&stGet('stNet')==='1'&&stK(q))return none(`Only ${used.length} intervals stand out clearly from the background, so there is hardly any net k. Choose longer intervals, another background, or raw values.`);
-  if(used.length<8)return none(`Only ${used.length} intervals of this length in the window. Choose a shorter interval or a longer window${leave?', or keep the episodes in':''}.`);
+  const G0=groups(sec,leave,V==='hist'&&q==='c'),has=g=>stVal(q,g)!=null&&isFinite(stVal(q,g)),G=G0.filter(has);G.T=G0.T;G.m=G0.m;const used=G.filter(g=>!g.ex),weak=G0.filter(g=>!g.ex).length-used.length;
+  const pl=stGet('stPl'),PN=pl===''?'':`Place ${pLabel(+pl)}`,net1=stGet('stNet')==='1'&&stK(q);
+  if(used.length<8){// say which setting removed the intervals, and offer to change it
+    const inP=G0.filter(g=>!g.op),out=inP.filter(g=>!(leave&&g.ep)),nI=n=>n?`only ${n} interval${n>1?'s':''} of ${fmtDur(G0.T)}`:`no interval of ${fmtDur(G0.T)}`,all=['pl','Show all places'],ep=['ep','Keep the episodes in'];
+    if(inP.length<8&&PN)return none(`${PN} has ${nI(inP.length)} in this window. Choose a shorter interval, a longer window or another place.`,[all]);
+    if(out.length<8&&leave)return none(`${PN||'This window'} ${PN?'lies':'consists'} almost entirely ${PN?'in':'of'} episodes, and “Leave out episodes” is on: of ${inP.length} intervals ${out.length?`only ${out.length} remain${out.length>1?'':'s'}`:'none remains'}.`,PN?[ep,all]:[ep]);
+    if(net1)return none(`Only ${used.length} of ${out.length} intervals stand out clearly from the background, so there is hardly any net k. Choose longer intervals, another background, or raw values.`,[['raw','Show raw values']]);
+    if(stK(q)&&out.length>=8)return none(`Only ${used.length} of ${out.length} intervals have a usable k, because the dose rate reads zero in the others. Choose longer intervals.`);
+    return none(`There ${out.length===1?'is':'are'} ${nI(out.length)} here. Choose a shorter interval or a longer window.`)}
   if(V==='hist')histView(G,used,q,none);else timeView(G,used,q,none);
-  if(weak&&stK(q))$('stInfo').textContent+=` ${weak} interval${weak>1?'s are':' is'} left out because ${stGet('stNet')==='1'?'nothing stands out clearly from the background there':'there is no usable k'}.`;
+  $('stInfo').textContent=`Window ${fmtT(WIN[0])} to ${fmtT(WIN[1])}${PN?`, only ${PN.toLowerCase().replace(/ (.*)/,(m,a)=>' '+a.toUpperCase())}`:''}${leave?', without episodes':''}. `+$('stInfo').textContent;
+  if(weak&&stK(q))$('stInfo').textContent+=` ${weak} interval${weak>1?'s are':' is'} left out because ${stGet('stNet')==='1'?'nothing stands out clearly from the background there':'the dose rate reads zero there, so there is no k. This favours low k and high energies; longer intervals lose fewer'}.`;
+  if(G0.uneven>0&&V==='hist')$('stInfo').textContent+=` ${G0.uneven} interval${G0.uneven>1?'s are':' is'} left out because the records are unevenly spaced and counts can only be compared over equal times.`;
+  if(q==='E'&&V==='hist'){const x=used.filter(g=>g.E>3000).length;if(x)$('stInfo').textContent+=` ${x} interval${x>1?'s lie':' lies'} above 3 MeV, where the energy is only extrapolated: that is typical of cosmic radiation on a flight, not of a gamma line.`}
   if(q==='E')$('stInfo').textContent+=` Energy comes from k with the ${modelName()}: the energy a single gamma line would need to give that k, not a spectrum.`}
 function ownModel(kind){const t=$('stF').value,F=parseFormula(t);if(kind==='t')return {id:'own',n:'Own formula',f:F.f,pars:F.pars,start:startValues($('stS').value,F.pars),about:t};
   const st=startValues($('stS').value,F.pars);return {id:'own',n:'Own formula',pars:F.pars,own:true,init:r=>{const g=seeded(5),c=[r.med,r.sd,1,0.1,r.med*2,r.sd*3],L=[];for(let k=0;k<14;k++)L.push(st.map((v,i)=>v!=null?v*(k?1+.2*g.g():1):(k<2?c[(i+k)%6]:c[Math.floor(g.u()*6)]*Math.exp(.5*g.g()))));return L},ok:p=>p.every(isFinite),pdf:(x,p)=>{const v=F.f(x,p);return v>0?v:0},about:t}}
@@ -177,10 +195,10 @@ function pullChart(x,pull,o){mount('stR',{height:110,scales:{x:{time:!!o.time,ra
     hooks:{drawAxes:[u=>clip(u,g=>{const Y=v=>u.valToPos(v,'y',true);g.fillStyle=C.grid;g.fillRect(u.bbox.left,Y(1),u.bbox.width,Y(-1)-Y(1));g.strokeStyle=C.mute;g.lineWidth=devicePixelRatio;g.beginPath();g.moveTo(u.bbox.left,Y(0));g.lineTo(u.bbox.left+u.bbox.width,Y(0));g.stroke()})],
       draw:[u=>clip(u,g=>{const r=devicePixelRatio,y0=u.valToPos(0,'y',true);pull.forEach((v,i)=>{if(v==null)return;const px=u.valToPos(x[i],'x',true),py=u.valToPos(Math.max(-12,Math.min(12,v)),'y',true),ex=o.ex&&o.ex[i];g.strokeStyle=g.fillStyle=ex?C.acc:Math.abs(v)>3?C.warn:C.cps;g.globalAlpha=ex?.55:1;g.lineWidth=1.2*r;if(x.length<200){g.beginPath();g.moveTo(px,y0);g.lineTo(px,py);g.stroke()}g.beginPath();g.arc(px,py,(x.length>200?1.5:2.3)*r,0,7);g.fill();g.globalAlpha=1})})]}},[x,pull])}
 const dragRange=(set)=>({cursor:{drag:{x:true,y:false,setScale:false}},sel:u=>{if(u.select.width>5){const a=u.posToVal(u.select.left,'x'),b=u.posToVal(u.select.left+u.select.width,'x');setTimeout(()=>set(a,b))}}});
-function histView(G,used,q,none){const Q=STQ[q],v=used.map(g=>stVal(q,g)),R0=STRANGE.h&&STRANGE.h.q===q?STRANGE.h:null,H=histogram(v,q,{bins:+stGet('stB')||0,from:R0?R0.a:null,to:R0?R0.b:null});if(H.n<8)return none('Fewer than eight intervals in the chosen range.');
+function histView(G,used,q,none){const Q=STQ[q],v=used.map(g=>stVal(q,g)),R0=STRANGE.h&&STRANGE.h.q===q?STRANGE.h:null,H=histogram(v,q,{bins:+stGet('stB')||0,bw:+stGet('stBw')||0,from:R0?R0.a:null,to:R0?R0.b:null});if(H.n<8)return none('Fewer than eight intervals in the chosen range.');
   if(document.activeElement!==$('stFrom'))$('stFrom').value=R0?+R0.a.toPrecision(5):'';if(document.activeElement!==$('stTo'))$('stTo').value=R0?+R0.b.toPrecision(5):'';
-  $('stBV').textContent=`${H.nb} (${H.disc?H.w+(H.w>1?' counts':' count'):fmt(H.w,2)+(Q.unit?' '+Q.unit:'')} each)${+stGet('stB')?'':', automatic'}`;
-  if(!+stGet('stB'))$('stB').value=H.nb;
+  STBINS(H.nb);LASTH=H.disc?H.w:+H.w.toPrecision(3);if(!STTYPE)$('stBw').value=H.disc?H.w:+H.w.toPrecision(3);$('stBw').step=H.disc?1:'any';$('stBU').textContent=H.disc?(H.w>1?'counts':'count'):Q.unit;
+  $('stBV').textContent=+stGet('stBw')||+stGet('stB')?'':'automatic';
   const L=DM.filter(m=>!m.only||m.only===q);let own=null;if(stGet('stDm')==='own')try{own=ownModel('h');L.push(own)}catch(e){$('stMsg').textContent='Formula: '+e.message+'.'}
   const R=(STQUICK?L.filter(m=>m.id===stGet('stDm')):L).map(m=>fitHist(m,H)).filter(Boolean);if(!R.length)return none('Too few filled bins for a fit. Use more bins or a longer window.');
   const cur=R.find(r=>r.M.id===stGet('stDm'))||(q==='c'?R[0]:R.find(r=>r.M.id==='gauss')||R[0]);
@@ -190,7 +208,7 @@ function histView(G,used,q,none){const Q=STQ[q],v=used.map(g=>stVal(q,g)),R0=STR
   const dr=dragRange((a,b)=>{STRANGE.h={q,a,b};runStats()});
   const u=mount('stM',{height:300,scales:{x:{time:false,range:()=>xr},y:lg?{distr:3,log:10,range:[0.4,Math.max(...y1)*1.3]}:{range:[0,Math.max(...y1,...cy)*1.05]}},
     series:[{label:Q.axis.split(',')[0],value:(u,v,s,i)=>v==null?'–':H.disc?(H.w>1?`${H.e[i]} to ${H.e[i+1]-1}`:`${H.e[i]}`):`${fmt(H.e[i],3)} to ${fmt(H.e[i+1],3)}`},{label:'Intervals',...barStyle(),paths:uPlot.paths.bars({size:[0.94,120]}),points:{show:false},value:(u,v,s,i)=>v==null?'–':`${H.h[i]} (${poisLo(H.h[i]).toFixed(1)} to ${poisHi(H.h[i]).toFixed(1)})`},{label:cur.M.n,stroke:C.acc,width:2,paths:()=>null,points:{show:false},value:(u,v)=>v==null?'–':fmt(v,3)}],
-    axes:[{...ax(),label:Q.axis,values:(u,v)=>v.map(a=>a==null?'':String(+a.toPrecision(4)))},{...ax(),size:58,label:'intervals',values:(u,v)=>v.map(a=>a==null?'':String(+a.toPrecision(3)))},...(stK(q)?[{...ax(),side:0,scale:'x',size:20,grid:{show:false},ticks:{show:false},values:(u,v)=>v.map(a=>{if(a==null||!(a>0))return '';if(q==='E')return 'k '+fmt(kOf(a),3);const E=kToE(a);return E==null?'':E>3000?'> 3 MeV':E<100?'< 100 keV':eStr(E)})}]:[])],cursor:dr.cursor,
+    axes:[{...ax(),label:Q.axis,values:(u,v)=>v.map(a=>a==null?'':String(+a.toPrecision(4)))},{...ax(),size:58,label:'intervals',values:(u,v)=>v.map(a=>a==null?'':String(+a.toPrecision(3)))},...(stK(q)?[{...ax(),side:0,scale:'x',size:20,space:74,grid:{show:false},ticks:{show:false},values:(u,v)=>v.map(a=>{if(a==null||!(a>0))return '';if(q==='E')return 'k '+fmt(kOf(a),3);const E=kToE(a);return E==null?'':E>3000?'> 3 MeV':E<100?'< 100 keV':eStr(E)})}]:[])],cursor:dr.cursor,
     hooks:{setSelect:[dr.sel],draw:[u=>errBars(u,{x,y:H.h.map(n=>n||null),y0,y1,col:C.cps,dot:2.6}),u=>clip(u,g=>{g.strokeStyle=C.acc;g.lineWidth=2.2*devicePixelRatio;g.beginPath();let on=false;cx.forEach((a,i)=>{if(lg&&!(cy[i]>0.05)){on=false;return}const X=u.valToPos(a,'x',true),Y=u.valToPos(cy[i],'y',true);on?g.lineTo(X,Y):g.moveTo(X,Y);on=true});g.stroke()})]}},[x,lg?H.h.map(n=>n||null):H.h,cur.E]);
   u.over.addEventListener('click',()=>{const b=u.cursor.idx;if(b==null||!H.mem[b]||!H.mem[b].length)return;listRuns('stList',H.mem[b].map(i=>used[i]).map(g=>({t0:g.t0,t1:g.t1,c:g.c,d:g.d,k:g.k})),`${Q.name} ${H.disc?`${H.e[b]}${H.w>1?` to ${H.e[b+1]-1}`:''}`:`${fmt(H.e[b],3)} to ${fmt(H.e[b+1],3)}`}`)});
   pullChart(x,H.h.map((n,i)=>cur.E[i]>=0.5||n?(n-cur.E[i])/Math.sqrt(Math.max(cur.E[i],0.5)):null),{xr,lab:Q.axis});
@@ -198,7 +216,7 @@ function histView(G,used,q,none){const Q=STQ[q],v=used.map(g=>stVal(q,g)),R0=STR
   $('stPar').innerHTML=cur.M.pars.map((n,i)=>{const [a,b]=digits(cur.p[i],cur.e[i]);const loc=/^(mean|centre|median)/.test(n)&&!/variation/.test(n),c=q==='c'&&/^mean/.test(n)?`, that is ${fmt(cur.p[i]/G.T,4)} cps`:q==='k'&&loc?`, ≈ ${eText(cur.p[i])}`:Q.unit&&q!=='c'&&cur.M.id!=='own'&&!/%|ν/.test(n)?`, ${Q.unit}`:'';return parRow(n+c,a,b)}).join('')+parRow('intervals used',`${H.n} of ${G.length}`);
   const ex=[];if(q==='c'){const s2=v.reduce((a,b)=>a+(b-m)**2,0)/(v.length-1),F=s2/m,eF=F*Math.sqrt(2/(v.length-1));ex.push(`The counts vary ${fmt(F,3)} ± ${fmt(eF,1)} times as much as counting noise (variance divided by mean; 1 means pure chance${F<1-3*eF?', and below 1 means that the device smooths its readings':''}).`)}
   if(H.out)ex.push(`${H.out} interval${H.out>1?'s lie':' lies'} outside the plotted range and ${H.out>1?'are':'is'} not fitted.`);if(cur.edge)ex.push('A parameter stopped at its limit, so these data do not fix this function; the values are given without errors.');else if(cur.e.some(e=>e==null))ex.push('Some parameters are not determined by these data.');
-  verdict(cur,best,R,ex);$('stInfo').textContent=`${H.n} intervals of ${fmtDur(G.T)} (${G.m} record${G.m>1?'s':''} each). Error bars: 68 % Poisson interval. χ² with neighbouring bins joined until five or more are expected.`;
+  verdict(cur,best,R,ex);$('stInfo').textContent=`${H.n} intervals of ${fmtDur(G.T)} (mostly ${G.m} record${G.m>1?'s':''} each). Error bars: 68 % Poisson interval. χ² with neighbouring bins joined until five or more are expected.`;
   STR={csv:()=>['bin_from;bin_to;intervals;low68;high68;expected_'+cur.M.id,...H.h.map((n,i)=>[H.e[i],H.disc?H.e[i+1]-1:H.e[i+1],n,poisLo(n),poisHi(n),cur.E[i]].map(z=>+(+z).toPrecision(6)).join(';'))].join('\n')+'\n',name:'distribution'}}
 function timeView(G,used,q,none){const Q=STQ[q],cnt=q==='c',tm=(G[0].t0+G[G.length-1].t1)/2,R0=STRANGE.t;
   const P=G.map(g=>{const t=(g.t0+g.t1)/2;return {g,t,x:(t-tm)/86400,xh:(t-G[0].t0)/3600,h:TH(t),T:g.T,y:cnt?g.c:stVal(q,g),s:cnt?Math.sqrt(Math.max(1,g.c*g.T))/g.T:stErr(q,g),ex:g.ex||(R0?t<R0.a||t>R0.b:false)}});
@@ -219,6 +237,7 @@ function timeView(G,used,q,none){const Q=STQ[q],cnt=q==='c',tm=(G[0].t0+G[G.leng
   $('stInfo').textContent=`${P.length} points of ${fmtDur(G.T)}.${P.some(p=>p.ex)?' Grey points are not used in the fit; their distance from the curve is still shown below.':''}${cur.M.id==='own'?' In the formula x is the time in hours since the first point.':''} ${cnt?'Errors follow from the fitted count rate.':''}`;
   $('stRT').textContent=R0?`Fitting ${fmtT(R0.a)} to ${fmtT(R0.b)}`:'';
   STR={csv:()=>['start;value;error;fit;off_by_sigma;used',...P.map((p,i)=>[toLocalInput(p.g.t0).replace('T',' '),+p.y.toPrecision(6),+(p.s||0).toPrecision(4),+cur.f(p).toPrecision(6),pull[i]==null?'':+pull[i].toFixed(2),p.ex?0:1].join(';'))].join('\n')+'\n',name:'baseline'}}
+let STBINS=()=>{},LASTH=null,STTYPE=false;   // sets the number of bins shown; width in use
 const mr0=P=>P.slice(0,3).reduce((a,p)=>a+p.a/p.st,0)/Math.min(3,P.length);
 // scatter of neighbouring intervals (Allan variance) against interval length: slow changes cancel, noise stays
 function noiseView(q,leave,none){const Q=STQ[q],pts=[],tot=WIN[1]-WIN[0];let last=0;
@@ -237,13 +256,16 @@ function noiseView(q,leave,none){const Q=STQ[q],pts=[],tot=WIN[1]-WIN[0];let las
   STR={csv:()=>['interval_s;neighbours_percent;error;window_percent;error;expected_percent;intervals',...pts.map(p=>[p.T,p.a,p.ea,p.sd,p.es,p.st,p.n].map(z=>+(+z).toPrecision(5)).join(';'))].join('\n')+'\n',name:'noise'}}
 function initStats(){const set=(id,v)=>{store[id]=v;save();if(D)runStats()};
   $('stDm').innerHTML=[...DM,{id:'own',n:'Own formula'}].map(m=>`<option value="${m.id}">${esc(m.n)}</option>`).join('');$('stTm').innerHTML=[...TM,{id:'own',n:'Own formula'}].map(m=>`<option value="${m.id}">${esc(m.n)}</option>`).join('');
-  for(const id of ['stQ','stInt','stDm','stTm','stLog','stB','stF','stS','stNet'])$(id).value=stGet(id);$('stLeave').checked=!!stGet('stLeave');
+  for(const id of ['stQ','stInt','stDm','stTm','stLog','stF','stS','stNet'])$(id).value=stGet(id);$('stLeave').checked=!!stGet('stLeave');
   const own=()=>{const V=stGet('stView');$('stOwn').hidden=!(V==='hist'&&stGet('stDm')==='own'||V==='time'&&stGet('stTm')==='own')};own();
   const Qs=()=>{$('stNetL').hidden=!stK(stGet('stQ'));for(const o of $('stDm').options){const m=DM.find(x=>x.id===o.value);o.hidden=o.disabled=!!(m&&m.only&&m.only!==stGet('stQ'))}if($('stDm').selectedOptions[0]?.disabled){store.stDm='gauss';$('stDm').value='gauss'}};Qs();
   $('stView').addEventListener('click',e=>{const b=e.target.closest('button');if(b){store.stView=b.dataset.v;own();set('stView',b.dataset.v)}});
-  for(const id of ['stQ','stInt','stDm','stTm','stLog','stF','stS','stPl','stNet'])$(id).addEventListener('change',()=>{store[id]=$(id).value;if(id==='stQ'){Qs();STRANGE.h=null}if(id==='stPl'||id==='stNet')STRANGE.h=null;own();set(id,$(id).value)});
-  $('stB').addEventListener('input',()=>{STQUICK=true;set('stB',+$('stB').value);STQUICK=false;clearTimeout(STTIM);STTIM=setTimeout(()=>{if(statsVisible())runStats()},350)});$('stBA').addEventListener('click',()=>{set('stB',0)});
-  $('stLeave').addEventListener('change',()=>set('stLeave',$('stLeave').checked));$('stAll').addEventListener('change',()=>D&&runStats());
+  for(const id of ['stQ','stInt','stDm','stTm','stLog','stF','stS','stPl','stNet'])$(id).addEventListener('change',()=>{store[id]=$(id).value;if(id==='stQ'){Qs();STRANGE.h=null;store.stBw=0}if(id==='stPl'||id==='stNet')STRANGE.h=null;own();set(id,$(id).value)});
+  STBINS=pairNum('stB',{min:2,max:400,label:'Number of bins',value:+stGet('stB')||30},(v,q)=>{store.stBw=0;STQUICK=q;set('stB',v);STQUICK=false;clearTimeout(STTIM);if(q)STTIM=setTimeout(()=>{if(statsVisible())runStats()},350)});
+  {let tm=0;const w=done=>{const v=+$('stBw').value;if(!(v>0)){if(done===true&&LASTH)$('stBw').value=LASTH;return}STTYPE=done!==true;store.stB=0;if(v!==+stGet('stBw'))set('stBw',v);STTYPE=false;if(done===true&&LASTH)$('stBw').value=LASTH};$('stBw').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(w,450)});$('stBw').addEventListener('change',()=>{clearTimeout(tm);w(true)});}
+  $('stBA').addEventListener('click',()=>{store.stBw=0;set('stB',0)});
+  $('stLeave').addEventListener('change',()=>set('stLeave',$('stLeave').checked));
+  $('stM').addEventListener('click',e=>{const b=e.target.closest('button[data-fix]');if(!b)return;const f=b.dataset.fix;STRANGE.h=null;if(f==='ep'){$('stLeave').checked=false;set('stLeave',false)}else if(f==='pl')set('stPl','');else{$('stNet').value='0';set('stNet','0')}});$('stAll').addEventListener('change',()=>D&&runStats());
   const lim=()=>{const a=$('stFrom').value,b=$('stTo').value;STRANGE.h=a===''&&b===''?null:{q:stGet('stQ'),a:a===''?-Infinity:+a,b:b===''?Infinity:+b};if(STRANGE.h&&D){const v=groups(+stGet('stInt'),!!stGet('stLeave')).filter(g=>!g.ex).map(g=>stVal(stGet('stQ'),g)).filter(isFinite);if(a==='')STRANGE.h.a=Math.min(...v);if(b==='')STRANGE.h.b=Math.max(...v);if(!(STRANGE.h.b>STRANGE.h.a)){STRANGE.h=null;$('stMsg').textContent='“From” must be below “to”.';return}}if(D)runStats()};
   $('stFrom').addEventListener('change',lim);$('stTo').addEventListener('change',lim);$('stClr').addEventListener('click',()=>{STRANGE={h:null,t:null};$('stFrom').value=$('stTo').value='';if(D)runStats()});
   const row=e=>{const r=e.target.closest('tr[data-m]');if(!r)return;const V=stGet('stView'),id=V==='hist'?'stDm':'stTm';store[id]=r.dataset.m;$(id).value=r.dataset.m;own();set(id,r.dataset.m)};$('stCmp').addEventListener('click',row);$('stCmp').addEventListener('keydown',e=>{if(e.key==='Enter')row(e)});

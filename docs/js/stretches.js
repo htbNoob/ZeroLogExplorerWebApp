@@ -45,15 +45,15 @@ function renderSegments(){
   $('segBody').innerHTML=shown.length?shown.map(([g,i])=>`<tr tabindex="0" data-s="${i}"><td>${esc(fmtT(g.t0))}</td><td>${esc(fmtDur(g.s.T))}</td><td>${esc(fmt(g.s.c,3))}</td><td>${g.s.d>0?esc(fmt(g.s.d,2)):'≈ 0'}</td><td class="k">${g.s.k==null?'–':esc(fmt(g.s.k)+' ± '+fmt(g.s.sk,2))}</td><td>${g.s.k==null?'–':esc(eText(g.s.k))}</td><td>${dotH(g.place)}</td></tr>`).join(''):'<tr><td colspan="7" class="mute">No stretches this long in the window.</td></tr>';
 }
 function renderPlaces(){
-  $('plBody').innerHTML=PLACES.length?PLACES.slice(0,30).map(p=>`<tr><td>${dotH(p.id)}</td><td>${p.members.length}</td><td>${esc(fmtDur(p.s.T))}</td><td>${esc(fmt(p.s.c,3))}</td><td>${p.s.d>0?esc(fmt(p.s.d,2)):'≈ 0'}</td><td class="k">${p.s.k==null?'–':esc(fmt(p.s.k)+' ± '+fmt(p.s.sk,2))}</td></tr>`).join(''):'<tr><td colspan="6" class="mute">No stretches of 20 minutes or more.</td></tr>';
+  $('plBody').innerHTML=PLACES.length?PLACES.map(p=>`<tr><td>${dotH(p.id)}</td><td>${p.members.length}</td><td>${esc(fmtDur(p.s.T))}</td><td>${esc(fmt(p.s.c,3))}</td><td>${p.s.d>0?esc(fmt(p.s.d,2)):'≈ 0'}</td><td class="k">${p.s.k==null?'–':esc(fmt(p.s.k)+' ± '+fmt(p.s.sk,2))}</td></tr>`).join(''):'<tr><td colspan="6" class="mute">No stretches of 20 minutes or more.</td></tr>';
 }
 
 /* ---------- k distribution ---------- */
 function drawKHist(){
   const L=+$('khInt').value,axM=$('khAx').value,useNet=$('khNet').value==='net'&&BG,ly=+$('khY').value;
-  const pts=[];
+  const pts=[];let lost=0;
   for(let t=WIN[0];t<WIN[1];t+=L){const s=stats(t,Math.min(t+L,WIN[1]));if(!s||s.T<0.5*Math.min(L,WIN[1]-t))continue;
-    const v=useNet?net(s,BG):{k:s.k,sk:s.sk,sig:s.k!=null};if(!v||!v.sig||!(v.k>0)||!(v.sk>0))continue;
+    const v=useNet?net(s,BG):{k:s.k,sk:s.sk,sig:s.k!=null};if(!v||!v.sig||!(v.k>0)||!(v.sk>0)){lost+=s.T;continue}
     pts.push({x:Math.log10(v.k),sx:v.sk/(v.k*Math.LN10),w:s.T/3600,t0:t,t1:Math.min(t+L,WIN[1]),c:s.c,d:s.d,k:v.k})}
   $('khList').innerHTML='';$('khOut').innerHTML='';
   const el=$('kh');
@@ -81,7 +81,7 @@ function drawKHist(){
       {label:'Time',...barStyle(),paths:uPlot.paths.bars({size:[0.9,100]}),points:{show:false},value:(u,v,s,i)=>!v?'–':fmtDur(v*3600)+spanDur(y0[i],y1[i])},
       {label:'Noise only',stroke:C.ink,width:2,points:{show:false},value:(u,v)=>v==null?'–':fmtDur(v*3600)},
       ...(cm?[{label:'If it were: '+cm.name,stroke:C.nat,width:2,dash:[7,4],points:{show:false},value:(u,v)=>v==null?'–':fmtDur(v*3600)}]:[])],
-    axes:[{...ax(),label:axM==='E'?'≈ energy (log scale)':'k, cps per µSv/h (log scale)',values:(u,v)=>v.map(a=>a==null?'':lab(a))},{...ax(),size:52,label:'hours',values:(u,v)=>v.map(a=>a==null?'':fmt(a,2))}],
+    axes:[{...ax(),label:axM==='E'?'≈ energy (log scale)':'k, cps per µSv/h (log scale)',values:(u,v)=>axM!=='E'?v.map(a=>a==null?'':lab(a)):v.map((a,i)=>a==null?'':10**a<100?(v[i+1]!=null&&10**v[i+1]>=100?'< 100 keV':''):10**a>3000?(i&&10**v[i-1]<=3000?'> 3 MeV':''):lab(a))},{...ax(),size:52,label:'hours',values:(u,v)=>v.map(a=>a==null?'':fmt(a,2))}],
     hooks:{draw:[u=>errBars(u,{x:X,y:H.map(v=>v||null),y0,y1,col:C.cps,dot:2.6}),u=>{if(cx==null)return;clip(u,ctx=>{const px=u.valToPos(toAx(cx),'x',true);ctx.strokeStyle=C.nat;ctx.lineWidth=2*devicePixelRatio;ctx.beginPath();ctx.moveTo(px,u.bbox.top);ctx.lineTo(px,u.bbox.top+u.bbox.height);ctx.stroke()})}]},
     cursor:{drag:{x:false,y:false}}},cm?[X,H,Ex,Cx]:[X,H,Ex]);
   uk.over.addEventListener('click',()=>{const b=uk.cursor.idx;if(b==null||!M[b].length)return;const xb=X[b],hw=Math.abs(X[1]-X[0])/2;listRuns('khList',M[b],`${axM==='E'?'≈ ':'k '}${lab(Math.min(xb-hw,xb+hw))} – ${lab(Math.max(xb-hw,xb+hw))}`)});
@@ -92,5 +92,6 @@ function drawKHist(){
   // robust widths: interquartile range of the k values against the typical per-interval error
   const sObs=(wq(pts.map(p=>[p.x,p.w]),0.75)-wq(pts.map(p=>[p.x,p.w]),0.25))/1.349,sN=wq(pts.map(p=>[p.sx,p.w]),0.5);
   const r=sN>0?sObs/sN:0;
-  $('khNote').textContent=`${pts.length} intervals, ${fmtDur(tot*3600)} in total${out>0?`, ${fmtDur(out*3600)} outside the plotted range`:''}. Spread is ${r.toFixed(1)}× what counting noise alone would give: `+(r<1.4?'consistent with one steady field; longer intervals will narrow it.':r<2.5?'somewhat wider than noise, so the field probably changed a little.':'clearly wider than noise, so the field changed during the window (moving, several sources, shielding).');
+  const oT=odd.reduce((a,p)=>a+p.w,0);
+  $('khNote').textContent=`${pts.length} intervals, ${fmtDur(tot*3600)} in total${out>0?`, ${fmtDur(out*3600)} outside the plotted range`:''}. Spread is ${r.toFixed(1)}× what counting noise alone would give: `+(oT>0.02*tot&&r<1.4?`the bulk fits one steady field, but ${fmtDur(oT*3600)} lie more than 3σ away, so there was at least one other field in this window (listed below).`:r<1.4?'consistent with one steady field; longer intervals will narrow it.':r<2.5?'somewhat wider than noise, so the field probably changed a little.':'clearly wider than noise, so the field changed during the window (moving, several sources, shielding).')+(lost>0.02*tot*3600?useNet?` Another ${fmtDur(lost)} are missing here, because they do not stand out from the background.`:` Another ${fmtDur(lost)} are missing here: their dose rate reads zero, so they have no k. This favours low k and high energies; longer intervals lose less.`:'');
 }

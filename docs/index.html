@@ -10,8 +10,8 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/FiraSansCondensed-500.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="vendor/uPlot.min.css?v=2026-12-28-7">
-<link rel="stylesheet" href="css/app.css?v=2026-12-28-7">
+<link rel="stylesheet" href="vendor/uPlot.min.css?v=2026-12-28-9">
+<link rel="stylesheet" href="css/app.css?v=2026-12-28-9">
 <script>try{const t=JSON.parse(localStorage.getItem('zle.v1')||'{}').look;if(t)document.documentElement.dataset.theme=t}catch(e){}
 // table cells carry the name of their column, which phones show above the value
 new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -117,13 +117,13 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
        <label>Interval <select id="khInt"><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="900" selected>15 min</option><option value="3600">1 hour</option><option value="21600">6 hours</option></select></label>
        <label>Axis <select id="khAx"><option value="k">k</option><option value="E">≈ energy</option></select></label>
        <label>Values <select id="khNet"><option value="raw">Raw</option><option value="net">Net</option></select></label>
-       <label>Bins <input id="khB" type="range" min="10" max="200" step="5" value="50" style="width:90px"><b id="khBV" style="min-width:1.8em"></b></label>
+       <label>Bins <input id="khB" type="range" min="10" max="200" step="1" value="50" style="width:90px"></label>
        <label>Scale <select id="khY"><option value="3" selected>Log</option><option value="1">Linear</option></select></label>
        <label>Compare with <select id="cmpSel" style="max-width:210px"><option value="">None</option></select></label>
        <details class="help"><summary>About</summary><div><p>The analysis window is cut into short intervals and each gets its own k. Bars show how much time fell at each k, with the 68 % interval from the number of intervals in the bar (±√n for more than a few); the line is what pure counting noise would give if k never changed. “Compare with” draws a simulated field over it, also in the chart of count rate against dose rate. Select a bar to list its intervals.</p></div></details></div>
       <div id="kh" class="ch"></div><p class="note" id="khNote"></p><div class="cols2"><div id="khList" class="binlist"></div><div id="khOut" class="binlist"></div></div></div>
      <div class="cols2">
-      <div class="panel"><div class="head"><h2>Rate histogram</h2><label>Quantity <select id="hQ"><option value="c">Count rate</option><option value="d">Dose rate</option></select></label><label>Bins <input id="hB" type="range" min="10" max="200" step="5" value="50" style="width:80px"><b id="hBV" style="min-width:1.8em"></b></label><label>Scale <select id="hY"><option value="3" selected>Log</option><option value="1">Linear</option></select></label></div>
+      <div class="panel"><div class="head"><h2>Rate histogram</h2><label>Quantity <select id="hQ"><option value="c">Count rate</option><option value="d">Dose rate</option></select></label><label>Bins <input id="hB" type="range" min="10" max="200" step="1" value="50" style="width:80px"></label><label>Scale <select id="hY"><option value="3" selected>Log</option><option value="1">Linear</option></select></label></div>
        <div id="hc" class="ch"></div><p class="note" id="hNote"></p><p class="note">Time spent at each rate in the analysis window. Error bars: 68 % interval from the number of records in the bar (±√n for more than a few). Select a bar to list when it happened.</p><div id="hList" class="binlist"></div></div>
       <div class="panel"><div class="head"><h2 style="line-height:30px">Count rate against dose rate</h2></div><div id="sc" class="ch"></div><p class="note">The same bins as “k over time”, raw, background included, with the standard error in both directions. A bin on a line has that line's average energy per count, not necessarily that isotope; bins above a line are softer. The field chosen under “Compare with” appears as a green line and point.</p></div>
      </div>
@@ -143,11 +143,11 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
       <label data-sv="hist time">Interval <select id="stInt"><option value="1">1 record</option><option value="120">2 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option><option value="7200">2 hours</option><option value="21600">6 hours</option><option value="86400">1 day</option></select></label>
       <label data-sv="hist">Function <select id="stDm"></select></label><label data-sv="time" hidden>Function <select id="stTm"></select></label>
       <label data-sv="hist time">Scale <select id="stLog"><option value="1">Linear</option><option value="3">Log</option></select></label>
-      <label title="The places found under Episodes and places">Place <select id="stPl"><option value="">All</option></select></label>
+      <label title="The places found under Episodes and places">Place <select id="stPl"><option value="">All in the window</option></select></label>
       <label class="chk"><input id="stLeave" type="checkbox"> Leave out episodes</label>
       <label class="chk" data-sv="time" hidden><input id="stAll" type="checkbox"> Full height</label>
       <button id="stSave" class="push">Save as CSV</button></div>
-     <div class="bar" data-sv="hist" style="margin-bottom:8px"><label>Bins <input id="stB" type="range" min="4" max="150" step="1" aria-label="Number of bins"></label><span class="small mute" id="stBV" style="min-width:12em"></span><button id="stBA">Automatic</button>
+     <div class="bar" data-sv="hist" style="margin-bottom:8px"><label>Bins <input id="stB" type="range" min="4" max="150" step="1" aria-label="Number of bins, slider"></label><label>Bin width <input id="stBw" type="number" min="0" step="any" class="num" style="width:78px" aria-label="Width of one bin"> <span id="stBU"></span></label><span class="small mute" id="stBV" style="min-width:5em"></span><button id="stBA">Automatic</button>
       <label>Fit from <input id="stFrom" type="number" step="any" style="width:84px" placeholder="lowest"></label><label>to <input id="stTo" type="number" step="any" style="width:84px" placeholder="highest"></label></div>
      <div class="bar" data-sv="hist time" style="margin-bottom:8px"><span id="stOwn" class="bar" style="flex:1" hidden><label style="flex:2 1 260px">Formula in x <input id="stF" type="text" spellcheck="false" autocapitalize="off" style="flex:1"></label><label style="flex:1 1 180px">Start values <input id="stS" type="text" spellcheck="false" autocapitalize="off" placeholder="optional: a=1, c=0.5" style="flex:1"></label></span><span class="small mute" id="stRT"></span><button id="stClr">Fit everything</button></div>
      <p class="small" id="stMsg" role="status" style="color:var(--warn);margin:0"></p>
@@ -239,7 +239,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
    </div>
   </div>
   <div class="stackp">
-   <div class="panel"><div class="kscale" id="lvScale"></div><div class="head" style="margin:10px 0 4px"><h2>k of each block</h2><label>Bins per decade <input id="lvB" type="range" min="10" max="120" step="5" value="30" style="width:90px"><b id="lvBV" style="min-width:1.8em"></b></label></div><div id="lvKH" class="ch"></div><p class="note" id="lvKHn"></p></div>
+   <div class="panel"><div class="kscale" id="lvScale"></div><div class="head" style="margin:10px 0 4px"><h2>k of each block</h2><label>Bins per decade <input id="lvB" type="range" min="10" max="120" step="1" value="30" style="width:90px"></label></div><div id="lvKH" class="ch"></div><p class="note" id="lvKHn"></p></div>
    <div class="panel"><h2 style="margin-bottom:4px">Count and dose rate</h2><div id="lvT" class="ch"></div><p class="note">Pale: single readings. Points: averages of one block or longer, with their counting error.</p></div>
   </div>
  </div>
@@ -274,8 +274,8 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 <section id="v-geo" hidden>
  <div class="panel" style="margin-bottom:12px">
   <div class="bar"><span class="btn file">Open track<input id="geoFile" type="file" accept=".zrctrk,.rctrk,.zip,.txt" multiple aria-label="Open Radiacode track files"></span><button id="exTrack" type="button">Try an example track</button>
-   <label>Reference: hours before <b id="geoWV" style="min-width:1.6em"></b><input id="geoW" type="range" min="0.5" max="4" step="0.5" value="2.5"></label>
-   <label>Threshold, σ <b id="geoZV" style="min-width:1.6em"></b><input id="geoZ" type="range" min="3" max="8" step="0.5" value="4"></label>
+   <label>Reference: hours before <input id="geoW" type="range" min="0.5" max="4" step="0.5" value="2.5"></label>
+   <label>Threshold, σ <input id="geoZ" type="range" min="3" max="8" step="0.5" value="4"></label>
    <label>Dose column <select id="geoU"><option value="uR">µR/h (Radiacode tracks)</option><option value="nSv">nSv/h</option><option value="uSv">µSv/h</option></select></label>
    <details class="help push"><summary>How to read this</summary><div>
     <p>Open a track the Radiacode app recorded (.zrctrk, or the .rctrk inside it). Every reading is compared with the median of the hours before it; readings that stand out are listed as candidate spots, with the place, links to the map and a check against other times you passed the same place.</p>
@@ -425,38 +425,38 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 </section>
 </main>
 <footer>Runs entirely in your browser; files are not uploaded. Not a Radiacode product. Charts by uPlot (MIT, © Leon Sorokin). Nuclide data: IAEA IsotopeBrowser (MIT, © IAEA Nuclear Data Section). Device protocol after radiacode (© Maxim Andreev) and radiacode.js (© bsharper), both MIT. Typeface: Fira Sans (OFL). <a href="https://github.com/htbNoob/ZeroLogExplorerWebApp" target="_blank" rel="noopener">Source code</a></footer>
-<script src="vendor/uPlot.iife.min.js?v=2026-12-28-7" defer></script>
-<script src="js/data-simulation.js?v=2026-12-28-7" defer></script>
-<script src="js/data-simulation-errors.js?v=2026-12-28-7" defer></script>
-<script src="js/data-threshold.js?v=2026-12-28-7" defer></script>
-<script src="js/data-crosssections.js?v=2026-12-28-7" defer></script>
-<script src="js/data-iaea.js?v=2026-12-28-7" defer></script>
-<script src="js/core.js?v=2026-12-28-7" defer></script>
-<script src="js/response.js?v=2026-12-28-7" defer></script>
-<script src="js/episodes.js?v=2026-12-28-7" defer></script>
-<script src="js/charts.js?v=2026-12-28-7" defer></script>
-<script src="js/results.js?v=2026-12-28-7" defer></script>
-<script src="js/stretches.js?v=2026-12-28-7" defer></script>
-<script src="js/route.js?v=2026-12-28-7" defer></script>
-<script src="js/nuclides.js?v=2026-12-28-7" defer></script>
-<script src="js/fields.js?v=2026-12-28-7" defer></script>
-<script src="js/lab.js?v=2026-12-28-7" defer></script>
-<script src="js/compare.js?v=2026-12-28-7" defer></script>
-<script src="js/sourcetest.js?v=2026-12-28-7" defer></script>
-<script src="js/analysis.js?v=2026-12-28-7" defer></script>
-<script src="js/statistics.js?v=2026-12-28-7" defer></script>
-<script src="js/calsources.js?v=2026-12-28-7" defer></script>
-<script src="js/protocol.js?v=2026-12-28-7" defer></script>
-<script src="js/link.js?v=2026-12-28-7" defer></script>
-<script src="js/recording.js?v=2026-12-28-7" defer></script>
-<script src="js/meters.js?v=2026-12-28-7" defer></script>
-<script src="js/live.js?v=2026-12-28-7" defer></script>
-<script src="js/export.js?v=2026-12-28-7" defer></script>
-<script src="js/calibration.js?v=2026-12-28-7" defer></script>
-<script src="js/wiring.js?v=2026-12-28-7" defer></script>
-<script src="js/tracks.js?v=2026-12-28-7" defer></script>
-<script src="js/stations.js?v=2026-12-28-7" defer></script>
-<script src="js/example.js?v=2026-12-28-7" defer></script>
-<script src="js/start.js?v=2026-12-28-7" defer></script>
+<script src="vendor/uPlot.iife.min.js?v=2026-12-28-9" defer></script>
+<script src="js/data-simulation.js?v=2026-12-28-9" defer></script>
+<script src="js/data-simulation-errors.js?v=2026-12-28-9" defer></script>
+<script src="js/data-threshold.js?v=2026-12-28-9" defer></script>
+<script src="js/data-crosssections.js?v=2026-12-28-9" defer></script>
+<script src="js/data-iaea.js?v=2026-12-28-9" defer></script>
+<script src="js/core.js?v=2026-12-28-9" defer></script>
+<script src="js/response.js?v=2026-12-28-9" defer></script>
+<script src="js/episodes.js?v=2026-12-28-9" defer></script>
+<script src="js/charts.js?v=2026-12-28-9" defer></script>
+<script src="js/results.js?v=2026-12-28-9" defer></script>
+<script src="js/stretches.js?v=2026-12-28-9" defer></script>
+<script src="js/route.js?v=2026-12-28-9" defer></script>
+<script src="js/nuclides.js?v=2026-12-28-9" defer></script>
+<script src="js/fields.js?v=2026-12-28-9" defer></script>
+<script src="js/lab.js?v=2026-12-28-9" defer></script>
+<script src="js/compare.js?v=2026-12-28-9" defer></script>
+<script src="js/sourcetest.js?v=2026-12-28-9" defer></script>
+<script src="js/analysis.js?v=2026-12-28-9" defer></script>
+<script src="js/statistics.js?v=2026-12-28-9" defer></script>
+<script src="js/calsources.js?v=2026-12-28-9" defer></script>
+<script src="js/protocol.js?v=2026-12-28-9" defer></script>
+<script src="js/link.js?v=2026-12-28-9" defer></script>
+<script src="js/recording.js?v=2026-12-28-9" defer></script>
+<script src="js/meters.js?v=2026-12-28-9" defer></script>
+<script src="js/live.js?v=2026-12-28-9" defer></script>
+<script src="js/export.js?v=2026-12-28-9" defer></script>
+<script src="js/calibration.js?v=2026-12-28-9" defer></script>
+<script src="js/wiring.js?v=2026-12-28-9" defer></script>
+<script src="js/tracks.js?v=2026-12-28-9" defer></script>
+<script src="js/stations.js?v=2026-12-28-9" defer></script>
+<script src="js/example.js?v=2026-12-28-9" defer></script>
+<script src="js/start.js?v=2026-12-28-9" defer></script>
 </body>
 </html>

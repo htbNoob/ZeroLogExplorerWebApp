@@ -142,8 +142,18 @@ function drawScatter(bins){
     legend:{show:true},cursor:{drag:{x:false,y:false}}},data);
 }
 // number of bins from a slider; its value is shown beside it and remembered
-const binsOf=(id,def)=>+$(id).value||def;
-function initBins(){for(const [id,redraw] of [['hB',()=>D&&drawHist()],['khB',()=>D&&drawKHist()],['lvB',()=>drawLive(true)]]){const show=()=>{$(id+'V').textContent=$(id).value};if(store[id])$(id).value=store[id];show();$(id).addEventListener('input',()=>{store[id]=+$(id).value;save();show();redraw()})}
+// a slider and a number box for the same value. The box is the value: it takes any number in [min, max], also between the
+// slider's steps and beyond its ends. fn(value, quick) runs while sliding or typing (quick) and once at the end
+function pairNum(id,o,fn){const r=$(id),n=document.createElement('input');n.type='number';n.id=id+'N';n.min=o.min;n.max=o.max;n.step=o.step||1;n.className='num';n.setAttribute('aria-label',o.label);n.title=`${o.label}: ${o.min} to ${o.max}`;r.after(n);let tm=0,last=null;
+  const go=(v,q)=>{if(v===last)return;last=v;fn(v,q)},ok=v=>n.value!==''&&isFinite(v)&&v>=o.min&&v<=o.max&&(o.step==='any'||Math.abs(v/(o.step||1)-Math.round(v/(o.step||1)))<1e-9);
+  r.addEventListener('input',()=>{clearTimeout(tm);n.value=r.value;go(+r.value,true)});
+  n.addEventListener('input',()=>{clearTimeout(tm);const v=+n.value;if(!ok(v))return;tm=setTimeout(()=>{r.value=v;go(v,false)},450)});
+  n.addEventListener('change',()=>{clearTimeout(tm);let v=n.value===''?NaN:+n.value;if(!isFinite(v)){n.value=last!=null?last:r.value;return}v=Math.min(o.max,Math.max(o.min,v));if(o.step!=='any'){const s=o.step||1;v=+(Math.round(v/s)*s).toFixed(6)}n.value=v;r.value=v;go(v,false)});
+  const set=v=>{n.value=v;r.value=v;last=v};set(o.value!=null?+o.value:+r.value);return set}
+const numOf=id=>{const n=$(id+'N'),v=n&&n.value!==''?+n.value:NaN;return isFinite(v)&&v>=+n.min&&v<=+n.max?v:+$(id).value};
+const binsOf=(id,def)=>Math.round(numOf(id))||def;
+function initBins(){for(const [id,redraw,max] of [['hB',()=>D&&drawHist(),1000],['khB',()=>D&&drawKHist(),1000],['lvB',()=>drawLive(true),500]])
+    pairNum(id,{min:id==='lvB'?5:2,max,label:id==='lvB'?'Bins per decade':'Number of bins',value:store[id]},v=>{store[id]=v;save();redraw()});
   if(store.dcB)$('dcB').value=store.dcB;$('dcB').addEventListener('change',()=>{store.dcB=$('dcB').value;save();if(D)drawDaily()})}
 function drawDaily(){
   const per=60/(+$('dcB').value||60),S=Array.from({length:24*per},()=>acc());
