@@ -118,7 +118,7 @@ function drawGeoT(){const G=GEO,{i0,i1}=geoView(),P=G.pts,x=[],c=[],b=[],th=[],d
     series:[{},{label:'Count rate',scale:'cps',stroke:C.cps,width:1.4,value:(u,v)=>v==null?'–':fmt(v,3)+' cps'},{label:'Reference',scale:'cps',stroke:C.ink,width:1.2,dash:[6,4],value:(u,v)=>v==null?'–':fmt(v,3)},{label:`${G.Z} σ threshold`,scale:'cps',stroke:C.acc,width:1,dash:[2,3],value:(u,v)=>v==null?'–':fmt(v,3)},{label:'Dose rate',scale:'dr',stroke:C.dose,width:1,value:(u,v)=>v==null?'–':fmt(v,3)+' µSv/h'}],
     axes:[ax(),laneAxis('cps',false,{size:0}),laneAxis('dr',false,{size:52})],
     hooks:{drawAxes:[u=>clip(u,ctx=>{for(const a of an){const x0=u.valToPos(a.t0/1000-2,'x',true),x1=u.valToPos(a.t1/1000+2,'x',true);ctx.fillStyle=alpha(C.acc,a.no===GEOHL?0.3:0.14);ctx.fillRect(x0,u.bbox.top,Math.max(2,x1-x0),u.bbox.height);
-      ctx.fillStyle=C.acc;ctx.font=`600 ${12*devicePixelRatio}px ${FONT}`;ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillText('#'+a.no,x0+2,u.bbox.top+u.bbox.height-6*devicePixelRatio)}})],
+      ctx.fillStyle=C.acc;ctx.font=`600 ${12*devicePixelRatio}px ${FONT}`;ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillText('#'+a.no,x0+2,u.bbox.top+u.bbox.height-6*devicePixelRatio)}}),u=>errBand(u,x,b.map(v=>v==null?null:v-G.sc*Math.sqrt(v)),b.map(v=>v==null?null:v+G.sc*Math.sqrt(v)),'cps',C.mute)],
       draw:[laneNames([['cps','Count rate, cps',C.cps],['dr','Dose rate, µSv/h',C.dose]])]}},[x,c,b,th,d])}
 // one hue; the highest readings contrast most with the page
 const mapRamp=()=>isDark()?[[40,60,94],[46,90,160],[80,136,222],[146,190,250],[228,240,255]]:[[186,211,242],[126,171,230],[72,127,211],[32,84,175],[12,40,104]];

@@ -51,7 +51,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
      <button id="zoomAll">Show whole log</button>
     </div>
     <div id="tl"></div>
-    <p class="note">Drag across the chart to zoom. Shaded: episodes. Strip along the bottom: places. Short lines at the top: alarms.</p>
+    <p class="note">Drag across the chart to zoom. The band around each curve is one standard error after smoothing. Shaded: episodes. Strip along the bottom: places. Short lines at the top: alarms.</p>
     <div class="kscale" id="kScale" style="margin-top:10px"></div>
    </div>
    <div id="parts">
@@ -108,8 +108,8 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
        <label>Show <select id="kMode"><option value="k">k (cps per µSv/h)</option><option value="E">≈ energy (keV)</option></select></label>
        <label>Values <select id="kNet"><option value="raw">Raw</option><option value="net">Net of background</option></select></label>
        <button id="saveBins">Save table</button><button id="copyBins">Copy table</button></div>
-      <div id="kc" class="ch"></div><p class="note">Each point is one bin of the analysis window, with ±1σ whiskers. Dashed lines are your calibration points. <span id="copyMsg" role="status"></span></p></div>
-     <div class="panel"><div class="head"><h2>Daily cycle</h2></div><div id="dc" class="ch"></div><p class="note">Mean by hour of day across the analysis window, episodes left out. Radon often peaks in the early morning.</p></div>
+      <div id="kc" class="ch"></div><p class="note">Each point is one bin of the analysis window, with one standard error. Dashed lines are your calibration points. <span id="copyMsg" role="status"></span></p></div>
+     <div class="panel"><div class="head"><h2>Daily cycle</h2></div><div id="dc" class="ch"></div><p class="note">Mean by hour of day across the analysis window, episodes left out, with one standard error. Radon often peaks in the early morning.</p></div>
     </div>
 
     <div data-pane="distributions" class="stackp needslog" hidden>
@@ -119,12 +119,12 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
        <label>Values <select id="khNet"><option value="raw">Raw</option><option value="net">Net</option></select></label>
        <label>Scale <select id="khY"><option value="3" selected>Log</option><option value="1">Linear</option></select></label>
        <label>Compare with <select id="cmpSel" style="max-width:210px"><option value="">None</option></select></label>
-       <details class="help"><summary>About</summary><div><p>The analysis window is cut into short intervals and each gets its own k. Bars show how much time fell at each k; the line is what pure counting noise would give if k never changed. “Compare with” draws a simulated field over it, also in the chart of count rate against dose rate. Select a bar to list its intervals.</p></div></details></div>
+       <details class="help"><summary>About</summary><div><p>The analysis window is cut into short intervals and each gets its own k. Bars show how much time fell at each k, with the 68 % interval from the number of intervals in the bar (±√n for more than a few); the line is what pure counting noise would give if k never changed. “Compare with” draws a simulated field over it, also in the chart of count rate against dose rate. Select a bar to list its intervals.</p></div></details></div>
       <div id="kh" class="ch"></div><p class="note" id="khNote"></p><div class="cols2"><div id="khList" class="binlist"></div><div id="khOut" class="binlist"></div></div></div>
      <div class="cols2">
       <div class="panel"><div class="head"><h2>Rate histogram</h2><label>Quantity <select id="hQ"><option value="c">Count rate</option><option value="d">Dose rate</option></select></label><label>Scale <select id="hY"><option value="3" selected>Log</option><option value="1">Linear</option></select></label></div>
-       <div id="hc" class="ch"></div><p class="note" id="hNote"></p><p class="note">Time spent at each rate in the analysis window. Select a bar to list when it happened.</p><div id="hList" class="binlist"></div></div>
-      <div class="panel"><div class="head"><h2 style="line-height:30px">Count rate against dose rate</h2></div><div id="sc" class="ch"></div><p class="note">The same bins as “k over time”, raw, background included. A bin on a line has that line's average energy per count, not necessarily that isotope; bins above a line are softer. The field chosen under “Compare with” appears as a green line and point.</p></div>
+       <div id="hc" class="ch"></div><p class="note" id="hNote"></p><p class="note">Time spent at each rate in the analysis window. Error bars: 68 % interval from the number of records in the bar (±√n for more than a few). Select a bar to list when it happened.</p><div id="hList" class="binlist"></div></div>
+      <div class="panel"><div class="head"><h2 style="line-height:30px">Count rate against dose rate</h2></div><div id="sc" class="ch"></div><p class="note">The same bins as “k over time”, raw, background included, with the standard error in both directions. A bin on a line has that line's average energy per count, not necessarily that isotope; bins above a line are softer. The field chosen under “Compare with” appears as a green line and point.</p></div>
      </div>
     </div>
 
@@ -210,7 +210,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   </div>
   <div class="stackp">
    <div class="panel"><div class="kscale" id="lvScale"></div><h2 style="margin:10px 0 4px">k of each block</h2><div id="lvKH" class="ch"></div><p class="note" id="lvKHn"></p></div>
-   <div class="panel"><h2 style="margin-bottom:4px">Count and dose rate</h2><div id="lvT" class="ch"></div></div>
+   <div class="panel"><h2 style="margin-bottom:4px">Count and dose rate</h2><div id="lvT" class="ch"></div><p class="note">Pale: single readings. Points: averages of one block or longer, with their counting error.</p></div>
   </div>
  </div>
  <div data-pane="calibrate" id="calib" hidden>
@@ -262,7 +262,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
    <div class="panel"><div class="head"><h2 id="geoSelT">Session</h2><button id="geoSesRef" title="Compare this session with the nearest station of the German federal network">Compare with official station</button></div>
     <canvas id="geoMap" role="img" aria-label="Track map coloured by count rate"></canvas><p class="note" id="geoTip">Select a point on the map for its reading.</p></div>
    <div class="stackp">
-    <div class="panel"><h2 style="margin-bottom:6px">Along the way</h2><div id="geoT" class="ch"></div><p class="note">Shaded: candidate spots. Dashed: the reference and the threshold.</p></div>
+    <div class="panel"><h2 style="margin-bottom:6px">Along the way</h2><div id="geoT" class="ch"></div><p class="note">Shaded: candidate spots. Grey band: one standard deviation of a single reading around the reference. Dashed: the reference and the threshold.</p></div>
     <div class="panel"><h2 style="margin-bottom:6px">Sessions</h2><div class="scroll" style="max-height:220px"><table class="stack"><thead><tr><th>Start</th><th>Count rate</th><th>Dose rate</th><th>k</th><th>Spots</th><th>Place</th></tr></thead><tbody id="geoSes"></tbody></table></div></div>
    </div>
   </div>
@@ -344,11 +344,11 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   <div class="panel"><div class="head"><h2>Simulated radiation fields</h2></div>
    <p class="lead small">Monte Carlo photon transport through soil, concrete and brick, folded with a model of the Zero's 14 mm plastic detector. The main finding: natural radiation reaches the detector mostly as scattered photons, so its k is about 20, much softer than the bare gamma lines (7 to 12) suggest. The cosmic component, which has a k near 1, pulls the total down to the 13 to 17 that real backgrounds show.</p>
    <div class="scroll"><table class="stack"><thead><tr><th>Field</th><th>Zero reading, µSv/h</th><th>Count rate, cps</th><th>k</th><th>k with cosmic</th><th>Scattered dose</th><th>Dose from</th></tr></thead><tbody id="simBody"></tbody></table></div>
-   <p class="note">Typical material activities, not your buildings': soil K 400, Ra 35, Th 30 Bq/kg; concrete 400/40/30; clay brick 670/50/50; granite 1200/90/80. Dose and count rate scale with the activities; k barely does. Cosmic: 0.03 µSv/h with k 0.9 (measured on flights). Rows marked “your log” come from the loaded file.</p></div>
+   <p class="note">Typical material activities, not your buildings': soil K 400, Ra 35, Th 30 Bq/kg; concrete 400/40/30; clay brick 670/50/50; granite 1200/90/80. Dose and count rate scale with the activities; k barely does. Cosmic: 0.03 µSv/h with k 0.9 (measured on flights). Rows marked “your log” come from the loaded file. The ± values are statistics only; the unknown activities and the detector model matter far more.</p></div>
   <div class="cols2">
-   <div class="panel"><div class="head"><h2>Where dose and counts come from</h2><label>Field <select id="simSel" style="max-width:240px"></select></label></div><div id="simSpec" class="ch"></div><p class="note">Dose follows the primary lines; counts come largely from the scattered continuum below 500 keV. That gap is what makes scattered fields soft in k.</p></div>
+   <div class="panel"><div class="head"><h2>Where dose and counts come from</h2><label>Field <select id="simSel" style="max-width:240px"></select></label></div><div id="simSpec" class="ch"></div><p class="note">Dose follows the primary lines; counts come largely from the scattered continuum below 500 keV. That gap is what makes scattered fields soft in k. Error bars: statistics of the simulation.</p></div>
    <div class="panel"><h2 style="margin-bottom:6px">Bare lines against scattered fields</h2><div class="scroll"><table class="stack"><thead><tr><th>Series</th><th>k, bare lines (room)</th><th>k, scattered (room)</th><th>k, scattered (soil)</th></tr></thead><tbody id="simSer"></tbody></table></div>
-    <h3 style="margin:16px 0 4px">Being next to a wall</h3><p class="small" style="margin:0">Inside a closed concrete or brick room the field is nearly the same everywhere: 6 cm from a wall the simulation gives only about 2% more than at the centre. A jump of some 40% along a wall therefore points to a more active material in that spot (natural stone, a different block, tiles), or to a less enclosed room elsewhere, rather than to distance alone.</p></div>
+    <h3 style="margin:16px 0 4px">Being next to a wall</h3><p class="small" style="margin:0">Inside a closed concrete or brick room the field is nearly the same everywhere: 6 cm from a wall the simulation gives 2 ± 2 % more than at the centre. A jump of some 40% along a wall therefore points to a more active material in that spot (natural stone, a different block, tiles), or to a less enclosed room elsewhere, rather than to distance alone.</p></div>
   </div>
  </div>
  <div data-pane="lab" class="stackp" hidden>
@@ -385,7 +385,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
   </div>
  </div>
  <div data-pane="method" class="cols2" hidden>
-  <div class="panel"><div class="head"><h2>Detector response k(E)</h2><button id="simCopy">Copy as CSV</button></div><div id="simResp" class="ch"></div><p class="note">Simulated k for single energies, with a band for a pulse threshold of 10 to 30 keV, against the power law, the spec points and your calibration points. Below about 150 keV the response depends on the unknown threshold, so energies there stay unreliable. <span id="simMsg" role="status"></span></p></div>
+  <div class="panel"><div class="head"><h2>Detector response k(E)</h2><button id="simCopy">Copy as CSV</button></div><div id="simResp" class="ch"></div><p class="note">Simulated k for single energies, with a band for a pulse threshold of 10 to 30 keV, against the power law, the spec points and your calibration points. Below about 150 keV the response depends on the unknown threshold, so energies there stay unreliable. The statistical error of the simulated curve is below 1 %, thinner than the line. <span id="simMsg" role="status"></span></p></div>
   <div class="panel"><h2 style="margin-bottom:8px">How it was done</h2><ul class="small tight">
    <li>Photons from K-40, the uranium series (radium onwards) and the thorium series, emitted uniformly in 100 cm of soil, 20 cm concrete or 24 cm brick walls of a 4 × 5 × 2.8 m room; photoelectric absorption and Compton scattering (Klein–Nishina) with cross sections from xraylib; Rayleigh scattering and pair production left out.</li>
    <li>Checked against reference air-kerma coefficients: outdoor K-40 0.042 nGy/h per Bq/kg (reference 0.0417); the main-line lists for uranium and thorium came out 13% low and were scaled to the reference; the concrete room then lands within 5 to 9% of the EU reference room.</li>
@@ -397,6 +397,7 @@ new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:no
 <footer>Runs entirely in your browser; files are not uploaded. Not a Radiacode product. Charts by uPlot (MIT, © Leon Sorokin). Nuclide data: IAEA IsotopeBrowser (MIT, © IAEA Nuclear Data Section). Device protocol after radiacode (© Maxim Andreev) and radiacode.js (© bsharper), both MIT. Typeface: Fira Sans (OFL). <a href="https://github.com/htbNoob/ZeroLogExplorerWebApp" target="_blank" rel="noopener">Source code</a></footer>
 <script src="vendor/uPlot.iife.min.js" defer></script>
 <script src="js/data-simulation.js" defer></script>
+<script src="js/data-simulation-errors.js" defer></script>
 <script src="js/data-threshold.js" defer></script>
 <script src="js/data-crosssections.js" defer></script>
 <script src="js/data-iaea.js" defer></script>

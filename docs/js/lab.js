@@ -58,13 +58,13 @@ function labJob(tOverride){
     desc:`single ${$('lbWm').value} wall ${num('lbWW')}×${num('lbWH')} m, ${t} cm thick, ${d} cm away, ${actTxt}`};
 }
 function foldRes(m,job,fac){
-  const {hb,rb}=fac,phi=new Float64Array(NBB),unc=new Float64Array(NBB),share=[];let dose=0,cps=0,mcD=0,mcC=0;
-  for(let s=0;s<m.tot.length;s++){let ds=0;for(let b=0;b<NBB;b++){const v=m.tot[s][b];if(!v)continue;const f=v/m.N*job.norm[s];phi[b]+=f;unc[b]+=m.unc[s][b]/m.N*job.norm[s];ds+=f*hb[b];cps+=f*rb[b];mcC+=f*rb[b]}dose+=ds;mcD+=ds;share.push(ds)}
+  const {hb,rb}=fac,phi=new Float64Array(NBB),vphi=new Float64Array(NBB),nB=m.batches.length,unc=new Float64Array(NBB),share=[];let dose=0,cps=0,mcD=0,mcC=0;
+  for(let s=0;s<m.tot.length;s++){let ds=0;for(let b=0;b<NBB;b++){const v=m.tot[s][b];if(!v)continue;const f=v/m.N*job.norm[s];phi[b]+=f;if(nB>2)vphi[b]+=Math.max(0,nB/(nB-1)*(m.sq[s][b]-v*v/nB))*(job.norm[s]/m.N)**2;unc[b]+=m.unc[s][b]/m.N*job.norm[s];ds+=f*hb[b];cps+=f*rb[b];mcC+=f*rb[b]}dose+=ds;mcD+=ds;share.push(ds)}
   if(job.an)for(let b=0;b<NBB;b++){const f=job.an[b];if(!f)continue;phi[b]+=f;unc[b]+=f;dose+=f*hb[b];cps+=f*rb[b];share[0]+=f*hb[b]}
   let du=0;for(let b=0;b<NBB;b++)du+=unc[b]*hb[b];
   const B=m.batches,rel=i=>{if(B.length<3)return 0.3;const v=B.map(x=>x[i]),mn=v.reduce((a,x)=>a+x,0)/v.length;if(!(mn>0))return 0;const sd=Math.sqrt(v.reduce((a,x)=>a+(x-mn)**2,0)/(v.length-1));return sd/Math.sqrt(v.length)/mn};
   const sD=rel(0)*mcD,sC=rel(1)*mcC;
-  return {dose,cps,k:dose>0?cps/dose:null,sD,sC,scat:dose>0?1-du/dose:0,phi,share:share.map(x=>dose>0?x/dose:0)};
+  return {dose,cps,k:dose>0?cps/dose:null,sD,sC,scat:dose>0?1-du/dose:0,phi,vphi,share:share.map(x=>dose>0?x/dose:0)};
 }
 let LAB=null,LABBUSY=false;const LABKEEP=Array.isArray(store.labKeep)?store.labKeep:[];
 const busy=b=>{LABBUSY=b;$('lbRun').disabled=b;$('lbScanB').disabled=b;$('lbDet').disabled=b;$('lbStop').disabled=!b};
@@ -77,15 +77,14 @@ async function runOnce(job,N,fac,label){
 const pct=x=>x<0.01?'below 1%':'±'+Math.round(100*x)+'%';
 function labShow(){
   if(!LAB)return;const r=LAB.r,cos=$('lbCos').checked,d=r.dose+(cos?0.03:0),c=r.cps+(cos?0.027:0),k=c/d,sk=k*Math.hypot(r.sC/c,r.sD/d);
-  $('lbRd').textContent=fmt(d,3);$('lbRc').textContent=fmt(c,3);$('lbRk').textContent=fmt(k,3)+(sk>0?' ± '+fmt(sk,1):'');$('lbRs').textContent=Math.round(r.scat*100)+'%';
+  $('lbRd').textContent=fmt(d,3)+(r.sD>0?' ± '+fmt(r.sD,1):'');$('lbRc').textContent=fmt(c,3)+(r.sC>0?' ± '+fmt(r.sC,1):'');$('lbRk').textContent=fmt(k,3)+(sk>0?' ± '+fmt(sk,1):'');$('lbRs').textContent=Math.round(r.scat*100)+'%';
   $('lbRe').textContent=`≈ ${eText(k)} equivalent. ${LAB.job.names.length>1?'Dose from: '+LAB.job.names.map((n,i)=>`${n} ${Math.round((r.share[i]||0)*100)}%`).join(' · ')+'. ':''}${r.sD>0||r.sC>0?`Statistical uncertainty ${pct(r.sD/r.dose)} on dose, ${pct(r.sC/r.cps)} on counts.`:'Exact (no scattering material).'}`;
-  const edges=Array.from({length:61},(_,i)=>20*Math.pow(150,i/60)),X=[],Dd=new Array(60).fill(0),Cc=new Array(60).fill(0),{hb,rb}=binFactors();
+  const edges=Array.from({length:61},(_,i)=>20*Math.pow(150,i/60)),X=[],Dd=new Array(60).fill(0),Cc=new Array(60).fill(0),Vd=new Array(60).fill(0),Vc=new Array(60).fill(0),{hb,rb}=binFactors();
   for(let i=0;i<60;i++)X.push(Math.sqrt(edges[i]*edges[i+1]));
-  for(let b=0;b<NBB;b++){const f=r.phi[b];if(!f)continue;const E=(b+0.5)*BWB;let i=0;while(i<59&&E>edges[i+1])i++;Dd[i]+=f*hb[b];Cc[i]+=f*rb[b]}
+  for(let b=0;b<NBB;b++){const f=r.phi[b];if(!f)continue;const E=(b+0.5)*BWB;let i=0;while(i<59&&E>edges[i+1])i++;Dd[i]+=f*hb[b];Cc[i]+=f*rb[b];Vd[i]+=r.vphi[b]*hb[b]**2;Vc[i]+=r.vphi[b]*rb[b]**2}
   const md=Math.max(...Dd)||1,mc=Math.max(...Cc)||1;
   $('lbSpec').hidden=false;
-  mount('lbSpec',{height:260,scales:{x:{time:false,distr:3,log:10}},series:[{value:(u,v)=>v==null?'–':fmt(v,3)+' keV'},{label:'Dose',stroke:C.dose,width:2,points:{show:false}},{label:'Counts',stroke:C.cps,width:2,points:{show:false}}],
-    axes:[{...ax(),label:'photon energy at the detector, keV',values:(u,v)=>v.map(a=>a==null?'':fmt(a,2))},{...ax(),size:44,label:'share (max = 1)',values:(u,v)=>v.map(a=>a==null?'':fmt(a,2))}],cursor:{drag:{x:false,y:false}}},[X,Dd.map(v=>v/md),Cc.map(v=>v/mc)]);
+  drawSpectrum('lbSpec',edges,Dd.map(v=>v/md),Vd.map(v=>Math.sqrt(v)/md),Cc.map(v=>v/mc),Vc.map(v=>Math.sqrt(v)/mc),'share (max = 1)');
 }
 $('lbCos').addEventListener('change',labShow);
 $('lbRun').addEventListener('click',async()=>{if(LABBUSY)return;let job;try{job=labJob()}catch(e){$('lbStat').textContent=e.message;return}
@@ -102,14 +101,14 @@ $('lbScanB').addEventListener('click',async()=>{if(LABBUSY)return;const shk=$('l
   catch(e){$('lbStat').textContent='Could not run: '+e.message}
   busy(false);if(res.length<2)return;
   const c0=res[0].cps;let hvl=null;for(let i=1;i<res.length;i++)if(res[i].cps<=c0/2){const a=res[i-1],b=res[i];hvl=a.t+(Math.log(a.cps/(c0/2))/Math.log(a.cps/b.cps))*(b.t-a.t);break}
-  $('lbScan').hidden=false;$('lbSpec').hidden=true;
-  mount('lbScan',{height:260,scales:{x:{time:false},y:laneScale(0,3,true),d:laneScale(1,3,true),k:laneScale(2,3,false)},
-    series:[{value:(u,v)=>v==null?'–':v+' mm'},{label:'Count rate',scale:'y',stroke:C.cps,width:2,value:(u,v)=>v==null?'–':fmt(v,3)+' cps'},{label:'Zero reading',scale:'d',stroke:C.dose,width:2,value:(u,v)=>v==null?'–':fmt(v,3)+' µSv/h'},{label:'k',scale:'k',stroke:C.acc,width:2,value:(u,v)=>v==null?'–':fmt(v,3)}],
-    axes:[{...ax(),label:'shield thickness, mm'},laneAxis('y',true,{size:0}),laneAxis('d',true,{size:0}),laneAxis('k',false,{size:52})],hooks:{draw:[laneNames([['y','Count rate, cps',C.cps],['d','Zero reading, µSv/h',C.dose],['k','k',C.acc]])]},cursor:{drag:{x:false,y:false}}},
+  const skOf=r=>r.k*Math.hypot(r.sC/r.cps,r.sD/r.dose);$('lbScan').hidden=false;$('lbSpec').hidden=true;
+  mount('lbScan',{height:260,scales:{x:{time:false,range:(u,a,b)=>[a-0.015*(b-a),b+0.015*(b-a)]},y:laneScale(0,3,true),d:laneScale(1,3,true),k:laneScale(2,3,false,[Math.min(...res.map(r=>r.k-skOf(r))),Math.max(...res.map(r=>r.k+skOf(r)))])},
+    series:[{value:(u,v)=>v==null?'–':v+' mm'},{label:'Count rate',scale:'y',stroke:C.cps,width:1.4,points:{show:false},value:(u,v)=>v==null?'–':fmt(v,3)+' cps'},{label:'Zero reading',scale:'d',stroke:C.dose,width:1.4,points:{show:false},value:(u,v)=>v==null?'–':fmt(v,3)+' µSv/h'},{label:'k',scale:'k',stroke:C.acc,width:1.4,points:{show:false},value:(u,v)=>v==null?'–':fmt(v,3)}],
+    axes:[{...ax(),label:'shield thickness, mm'},laneAxis('y',true,{size:0}),laneAxis('d',true,{size:0}),laneAxis('k',false,{size:52})],hooks:{draw:[u=>{const x=res.map(r=>r.t),E=(sc,v,e,col)=>errBars(u,{x,y:res.map(v),y0:res.map(r=>v(r)-e(r)),y1:res.map(r=>v(r)+e(r)),scale:sc,col,dot:3});E('y',r=>r.cps,r=>r.sC,C.cps);E('d',r=>r.dose,r=>r.sD,C.dose);E('k',r=>r.k,skOf,C.acc)},laneNames([['y','Count rate, cps',C.cps],['d','Zero reading, µSv/h',C.dose],['k','k',C.acc]])]},cursor:{drag:{x:false,y:false}}},
     [res.map(r=>r.t),res.map(r=>r.cps>0?r.cps:null),res.map(r=>r.dose>0?r.dose:null),res.map(r=>r.k)]);
   const last=res[res.length-1];
   $('lbStat').textContent=`Scan done (${res.length} thicknesses).`;
-  $('lbNote').textContent=`Count rate halves after ${hvl?fmt(hvl,2)+' mm':'more than '+T[T.length-1]+' mm'}. k goes from ${fmt(res[0].k,3)} without shield to ${fmt(last.k,3)} at ${last.t} mm: ${last.k<res[0].k?'the field hardens as soft parts are absorbed':'scatter from the shield softens the field'}. Measure the same series with real plates and compare.`});
+  $('lbNote').textContent=`Count rate halves after ${hvl?fmt(hvl,2)+' mm':'more than '+T[T.length-1]+' mm'}. k goes from ${fmt(res[0].k,3)} without shield to ${fmt(last.k,3)} ± ${fmt(skOf(last),1)} at ${last.t} mm: ${last.k<res[0].k?'the field hardens as soft parts are absorbed':'scatter from the shield softens the field'}. Measure the same series with real plates and compare.`});
 function keptText(){$('lbKept').textContent=LABKEEP.length?'Kept: '+LABKEEP.map(l=>`${l.name} (k ${fmt(l.k,3)})`).join('; '):''}
 $('lbKeep').addEventListener('click',()=>{if(!LAB)return;const cos=$('lbCos').checked,d=LAB.r.dose+(cos?0.03:0),c=LAB.r.cps+(cos?0.027:0);
   LABKEEP.push({name:LAB.desc+(cos?' + cosmic':''),k:+(c/d).toPrecision(4),dose:+d.toPrecision(4),cps:+c.toPrecision(4),nat:LAB.job.nat});while(LABKEEP.length>10)LABKEEP.shift();

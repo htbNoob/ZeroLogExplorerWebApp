@@ -204,13 +204,13 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
     if (m.type === 'run') {
       STOP = false; const P = m.P, smp = MC.sampler(P.src), sc = MC.newScore(P.src.length); P.smp = smp;
       if (P.zs) { const fz = P.zs.map(z => z.exp ? () => -(z.beta / z.rho) * (-Math.log(Math.random())) : () => z.lo + (z.hi - z.lo) * Math.random()); P.zsrc = i => fz[i](); }
-      const fn = MC[m.mode]; let done = 0; const B = m.batch || 20000, batches = [];
+      const fn = MC[m.mode]; let done = 0; const B = m.batch || 20000, batches = [], sq = sc.tot.map(a => new Float64Array(a.length));
       const step = () => {
-        if (STOP || done >= m.N) { self.postMessage({ type: 'done', id: m.id, N: done, tot: sc.tot, unc: sc.unc, batches, stopped: STOP }); return; }
+        if (STOP || done >= m.N) { self.postMessage({ type: 'done', id: m.id, N: done, tot: sc.tot, unc: sc.unc, sq, batches, stopped: STOP }); return; }
         const n = Math.min(B, m.N - done), prev = sc.tot.map(a => a.slice());
         fn(P, n, sc); done += n;
         // per-batch folded estimates for the error bar
-        let dose = 0, cnt = 0; for (let s = 0; s < sc.tot.length; s++) for (let b = 0; b < MC.NB; b++) { const v = sc.tot[s][b] - prev[s][b]; if (v) { dose += v * m.hb[b]; cnt += v * m.rb[b]; } }
+        let dose = 0, cnt = 0; for (let s = 0; s < sc.tot.length; s++) for (let b = 0; b < MC.NB; b++) { const v = sc.tot[s][b] - prev[s][b]; if (v) { sq[s][b] += v * v; dose += v * m.hb[b]; cnt += v * m.rb[b]; } }
         batches.push([dose / n, cnt / n]);
         self.postMessage({ type: 'progress', id: m.id, done, total: m.N }); setTimeout(step, 0);
       };

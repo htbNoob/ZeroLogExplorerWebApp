@@ -51,6 +51,18 @@ that station's readings. Your position is not sent. Map links open only when you
   and going back to the simulated model are now two separate buttons.
 - "k over time" stretched its axis over years when the window held only one bin.
 
+- The stored energy spectra of the four room fields (Simulations) had single bins up to six times too high, because
+  empty bins were filled by interpolation in `simulation/analyze.py`. They come from a rerun now. Dose, count rate
+  and k of these fields were not affected.
+
+## Uncertainties
+
+Every chart shows them. Histogram bars carry the 68 % Poisson interval of the number of records, intervals or
+blocks in the bar (Gehrels 1986), which is ±√n for more than a few and stays correct for one or two. Averages carry
+their standard error, smoothed curves a band. In simulated steady fields 66 to 74 % of the points lie within one
+error bar of the true value. The errors of the stored simulations come from 20 independent reruns; they are
+statistics only and say nothing about unknown material activities or the detector model.
+
 ## Publishing with GitHub Pages
 
 Settings, Pages, "Deploy from a branch", branch `main`, folder `/docs`. There is no build step: `docs/` is the page.

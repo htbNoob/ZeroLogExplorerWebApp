@@ -16,17 +16,18 @@ function renderResult(){
   const kUse=n.sig?n.k:s.k;
   const xp=fit&&kToE(kUse)&&(kToE(kUse)<fit.lo/1.5||kToE(kUse)>fit.hi*1.5);
   if(n.sig)rows.push(['Raw k',`${fmt(s.k)} ± ${fmt(s.sk,2)}`]);
-  rows.push(['Mean count rate',`${fmt(s.c,4)} cps`]);
-  rows.push(['Mean dose rate',`${fmt(s.d,3)} µSv/h`]);
+  rows.push(['Mean count rate',`${fmt(s.c,4)} ± ${fmt(s.sc,2)} cps`]);
+  rows.push(['Mean dose rate',`${fmt(s.d,3)} ± ${fmt(s.sd,2)} µSv/h`]);
   if(s.p0>0.002)rows.push(['Readings at zero',`${(s.p0*100).toFixed(1)}%`+(CORR?` (raw mean ${fmt(s.draw,3)})`:s.p0>0.2?' (many zeros: the mean dose rate reads too high)':'')]);
   const ct=counter(WIN[0],WIN[1]);if(ct)rows.push(['Dose counter check',`${fmt(ct.dose,3)} µSv in ${fmtDur(ct.T)} = ${fmt(ct.d,3)} µSv/h, raw k ${fmt(ct.k,3)} ± ${fmt(ct.sk,2)}`]);
   {const e=[];for(let i=lb(WIN[0]);i<D.n&&D.t[i]<WIN[1];i++)if(D.er[i]>0)e.push(D.er[i]);if(e.length){const ok=e.filter(x=>x<=30).length;e.sort((a,b)=>a-b);rows.push(['Error per record',`typically ${Math.round(e[e.length>>1])}%; 30% or better in ${ok.toLocaleString('en')} of ${e.length.toLocaleString('en')}`])}}
-  if(BG&&!mostlyBg){rows.push(['Background',`${fmt(BG.c,4)} cps, ${fmt(BG.d,3)} µSv/h`]);rows.push(['Net',`${fmt(n.nc,3)} cps, ${fmt(n.nd,3)} ± ${fmt(n.snd,2)} µSv/h`])}
-  rows.push(['Dose in window',`${fmt(s.dose,3)} µSv`]);
+  if(BG&&!mostlyBg){rows.push(['Background',`${fmt(BG.c,4)} cps, ${fmt(BG.d,3)} µSv/h`]);rows.push(['Net',`${fmt(n.nc,3)} ± ${fmt(n.snc,2)} cps, ${fmt(n.nd,3)} ± ${fmt(n.snd,2)} µSv/h`])}
+  rows.push(['Dose in window',`${fmt(s.dose,3)} ± ${fmt(s.sd*s.T/3600,2)} µSv`]);
   rows.push(['Measured time',`${fmtDur(s.T)}, ${s.n.toLocaleString('en')} records`]);
   kv.innerHTML=rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('');
   const h=hintFor(kUse);$('hint').hidden=!h||mostlyBg||(BG&&!n.sig);$('hint').textContent=h;
-  $('kE').textContent=kUse?`${/^[<>]/.test(eText(kUse))?'':'≈ '}${eText(kUse)}${xp?' (extrapolated)':''}`:'';drawKScale('kScale',kUse,n.sig?n.sk:s.sk);
+  $('kE').textContent=kUse?`${/^[<>]/.test(eText(kUse))?'':'≈ '}${eText(kUse)}${xp?' (extrapolated)':''}`:'';
+  {const e=n.sig?n.sk:s.sk,t=kUse&&e&&kUse>e?[eText(kUse+e),eText(kUse-e)]:null;if(t&&t[0]!==t[1])$('kE').insertAdjacentHTML('beforeend',` <small>${esc(t[0].split(' ')[1]===t[1].split(' ')[1]?t[0].split(' ')[0]:t[0])} to ${esc(t[1])}</small>`)}drawKScale('kScale',kUse,n.sig?n.sk:s.sk);
 }
 const epBg=()=>{const m=$('bgMode').value;return m==='none'?null:m==='custom'?BG:AUTOBG};
 function renderEpisodes(){

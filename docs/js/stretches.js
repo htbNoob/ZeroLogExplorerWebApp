@@ -67,22 +67,22 @@ function drawKHist(){
   // full range: the rare intervals far from the peak are the interesting ones
   let lo=Math.max(Math.min(xs[0],xm-0.3)-0.02,-2),hi=Math.min(Math.max(xs[xs.length-1],xm+0.3)+0.02,4);
   if(cx!=null){lo=Math.max(Math.min(lo,cx-0.15),-2);hi=Math.min(Math.max(hi,cx+0.15),4)}
-  const nb=50,bw=(hi-lo)/nb,h=new Array(nb).fill(0),e=new Array(nb).fill(0),ce=new Array(nb).fill(0),mem=Array.from({length:nb},()=>[]);let out=0;
-  for(const p of pts){const b=Math.floor((p.x-lo)/bw);if(b<0||b>=nb){out+=p.w;continue}h[b]+=p.w;mem[b].push(p)}
+  const nb=50,bw=(hi-lo)/nb,h=new Array(nb).fill(0),e=new Array(nb).fill(0),ce=new Array(nb).fill(0),h2=new Array(nb).fill(0),mem=Array.from({length:nb},()=>[]);let out=0;
+  for(const p of pts){const b=Math.floor((p.x-lo)/bw);if(b<0||b>=nb){out+=p.w;continue}h[b]+=p.w;h2[b]+=p.w*p.w;mem[b].push(p)}
   for(let b=0;b<nb;b++){const x=lo+(b+0.5)*bw;let v=0;let w=0;for(const p of pts){const g=p.w*bw/(p.sx*Math.sqrt(2*Math.PI));v+=g*Math.exp(-0.5*((x-xm)/p.sx)**2);if(cx!=null)w+=g*Math.exp(-0.5*((x-cx)/p.sx)**2)}e[b]=v;ce[b]=w}
   // energy axis: log E = (log k - a)/b, i.e. a mirrored, stretched copy of the k axis
   const toAx=x=>{if(axM!=='E'||!fit)return x;const E=kToE(10**x);return E>0?Math.log10(E):x};
   const emax=Math.max(...e);
-  let X=h.map((_,b)=>toAx(lo+(b+0.5)*bw)),H=ly===3?h.map(v=>v>0?v:null):h.slice(),Ex=ly===3?e.map(v=>v>emax*1e-4?v:null):e.slice(),Cx=ly===3?ce.map(v=>v>emax*1e-4?v:null):ce.slice(),M=mem.slice();
-  if(axM==='E'&&fit){X.reverse();H.reverse();Ex.reverse();Cx.reverse();M.reverse()}
+  let X=h.map((_,b)=>toAx(lo+(b+0.5)*bw)),H=ly===3?h.map(v=>v>0?v:null):h.slice(),Ex=ly===3?e.map(v=>v>emax*1e-4?v:null):e.slice(),Cx=ly===3?ce.map(v=>v>emax*1e-4?v:null):ce.slice(),M=mem.slice();const er=h.map((v,b)=>weightErr(v,h2[b]));
+  if(axM==='E'&&fit){X.reverse();H.reverse();Ex.reverse();Cx.reverse();M.reverse();er.reverse()}const y0=er.map(e=>e[0]),y1=er.map(e=>e[1]);
   const lab=v=>{const r=10**v;return axM==='E'?(r>=1000?+(r/1000).toFixed(r>=10000?0:1)+' MeV':Math.round(r)+' keV'):fmt(r,2)};
-  const uk=mount('kh',{height:300,scales:{x:{time:false},y:{distr:ly,log:10}},
+  const uk=mount('kh',{height:300,scales:{x:{time:false,range:(()=>{const a=Math.abs(X[1]-X[0]),b=Math.abs(X[nb-1]-X[nb-2]);return [X[0]-0.9*a,X[nb-1]+0.9*b]})()},y:{distr:ly,log:10,range:errRange(y0,y1,[...H,...Ex,...(cm?Cx:[])],ly===3)}},
     series:[{value:(u,v)=>v==null?'–':(axM==='E'?'≈ ':'k ')+lab(v)},
-      {label:'Time',stroke:C.cps,fill:C.cps,paths:uPlot.paths.bars({size:[0.9,100]}),points:{show:false},value:(u,v)=>v==null?'–':fmtDur(v*3600)},
+      {label:'Time',...barStyle(),paths:uPlot.paths.bars({size:[0.9,100]}),points:{show:false},value:(u,v,s,i)=>!v?'–':fmtDur(v*3600)+spanDur(y0[i],y1[i])},
       {label:'Noise only',stroke:C.ink,width:2,points:{show:false},value:(u,v)=>v==null?'–':fmtDur(v*3600)},
       ...(cm?[{label:'If it were: '+cm.name,stroke:C.nat,width:2,dash:[7,4],points:{show:false},value:(u,v)=>v==null?'–':fmtDur(v*3600)}]:[])],
     axes:[{...ax(),label:axM==='E'?'≈ energy (log scale)':'k, cps per µSv/h (log scale)',values:(u,v)=>v.map(a=>a==null?'':lab(a))},{...ax(),size:52,label:'hours',values:(u,v)=>v.map(a=>a==null?'':fmt(a,2))}],
-    hooks:{draw:[u=>{if(cx==null)return;clip(u,ctx=>{const px=u.valToPos(toAx(cx),'x',true);ctx.strokeStyle=C.nat;ctx.lineWidth=2*devicePixelRatio;ctx.beginPath();ctx.moveTo(px,u.bbox.top);ctx.lineTo(px,u.bbox.top+u.bbox.height);ctx.stroke()})}]},
+    hooks:{draw:[u=>errBars(u,{x:X,y:H.map(v=>v||null),y0,y1,col:C.cps,dot:2.6}),u=>{if(cx==null)return;clip(u,ctx=>{const px=u.valToPos(toAx(cx),'x',true);ctx.strokeStyle=C.nat;ctx.lineWidth=2*devicePixelRatio;ctx.beginPath();ctx.moveTo(px,u.bbox.top);ctx.lineTo(px,u.bbox.top+u.bbox.height);ctx.stroke()})}]},
     cursor:{drag:{x:false,y:false}}},cm?[X,H,Ex,Cx]:[X,H,Ex]);
   uk.over.addEventListener('click',()=>{const b=uk.cursor.idx;if(b==null||!M[b].length)return;const xb=X[b],hw=Math.abs(X[1]-X[0])/2;listRuns('khList',M[b],`${axM==='E'?'≈ ':'k '}${lab(Math.min(xb-hw,xb+hw))} – ${lab(Math.max(xb-hw,xb+hw))}`)});
   // intervals that sit far from the bulk, measured in their own error bars
